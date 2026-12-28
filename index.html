@@ -92,6 +92,13 @@ button:active{transform:translate(4px,4px);box-shadow:none}
         <div id="games"></div>
       </div>
     </section>
+
+    <section class="list" aria-labelledby="th">
+      <div class="inner">
+        <h2 id="th">Tools</h2>
+        <div id="tools"></div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -102,15 +109,19 @@ button:active{transform:translate(4px,4px);box-shadow:none}
 */
 const GAMES = [
 ];
+/* Tools work the same way. */
+const TOOLS = [
+  { name: "P/T chart", folder: "ptchart", about: "Refrigerant pressure and temperature. Slide or type either one to see the other." },
+];
 
-(() => {
-  const box = document.getElementById("games");
-  if (!GAMES.length) {
+for (const [id, items] of [["games", GAMES], ["tools", TOOLS]]) (() => {
+  const box = document.getElementById(id);
+  if (!items.length) {
     box.innerHTML = '<div class="empty"><p>No games here yet. The first one is on its way.</p><p>Until then, the title up there is a game. Go break it.</p></div>';
     return;
   }
   const ul = document.createElement("ul");
-  for (const g of GAMES) {
+  for (const g of items) {
     const li = document.createElement("li"), a = document.createElement("a");
     const n = document.createElement("strong"), d = document.createElement("span");
     a.href = g.folder + "/"; n.textContent = g.name; d.textContent = g.about;
