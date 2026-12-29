@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Refrigerant P/T chart</title>
+<meta name="claude:search" content="A refrigerant pressure-temperature (P/T) chart for HVAC work, sized for phones. Pick a refrigerant from a drop-down, then type or slide either pressure or temperature to read the other. Blends have a bubble or dew switch. Clean modern look with blue pressure and orange temperature scales, in light and dark.">
+<meta name="description" content="Refrigerant pressure/temperature chart. Slide or type either value to see the other.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1b1d" media="(prefers-color-scheme: dark)">
+<style>
+:root{
+  color-scheme:light dark;
+  --page:light-dark(#e9e9e7,#101011); --card:light-dark(#fff,#1b1b1d); --fill:light-dark(#f1f1ef,#2a2a2d); --rail:light-dark(#d9d9d6,#414146);
+  --ink:light-dark(#161618,#f4f4f2); --soft:light-dark(#5c5c60,#a9a9ae);
+  --p:light-dark(#0b62d6,#6aabff); --t:light-dark(#c74300,#ff9152);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--card);color:var(--ink);font:16px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:460px;margin:0 auto;background:var(--card);
+  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:20px;font-weight:650;margin-bottom:10px}
+:focus-visible{outline:3px solid var(--p);outline-offset:2px}
+button,select,input{font:inherit;color:inherit}
+
+select{-webkit-appearance:none;appearance:none;width:100%;height:54px;padding:0 48px 0 16px;border:0;border-radius:14px;font-size:21px;font-weight:600;cursor:pointer;
+  background:linear-gradient(45deg,#0000 50%,var(--soft) 0) right 25px center/8px 8px no-repeat,linear-gradient(-45deg,#0000 50%,var(--soft) 0) right 17px center/8px 8px no-repeat,var(--fill)}
+option{font-size:16px;font-weight:400;background:var(--card);color:var(--ink)}
+
+.side{border:0;padding:4px;margin:10px 0 14px;height:56px;border-radius:14px;background:var(--fill);display:grid;grid-template-columns:1fr 1fr}
+.side label{position:relative;display:grid}
+.side input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.side span{display:grid;place-content:center;text-align:center;border-radius:11px;font-weight:600;line-height:1.2;color:var(--soft)}
+.side small{font-size:13px;font-weight:400}
+.side input:checked+span{background:var(--ink);color:var(--card)}
+.side input:focus-visible+span{outline:3px solid var(--p);outline-offset:2px}
+.side p{grid-column:1/-1;place-self:center;color:var(--soft);font-size:15px}
+.side.one label,.side:not(.one) p{display:none}
+legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.p{color:var(--p)} .t{color:var(--t)}
+.cap{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;font-weight:600}
+.cap output{font-weight:400;font-size:15px;color:var(--ink)}
+.row{display:grid;grid-template-columns:54px 1fr 54px;gap:8px}
+.step{height:68px;border:0;border-radius:14px;background:var(--fill);color:var(--ink);font-size:30px;line-height:1;cursor:pointer;touch-action:manipulation}
+.step:active{background:var(--ink);color:var(--card)}
+.field{display:flex;align-items:baseline;justify-content:center;gap:6px;height:68px;border-radius:14px;background:var(--fill);cursor:text;font-size:18px;line-height:68px}
+.field:focus-within{outline:3px solid currentColor;outline-offset:-3px}
+.field input{width:5ch;padding:0;border:0;outline:0;background:none;text-align:right;font-size:46px;font-weight:650;line-height:68px;height:68px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;-moz-appearance:textfield;appearance:textfield}
+.field input::-webkit-inner-spin-button,.field input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+
+/* the two sliders share one axis, so their handles always line up */
+.rule{position:relative;margin:8px 0 6px}
+.rule svg{display:block;width:100%;height:84px;overflow:visible}
+.rule text{font-size:13px;font-weight:500;text-anchor:middle;fill:currentColor;font-variant-numeric:tabular-nums}
+.rule path{stroke:currentColor;stroke-width:1;fill:none;shape-rendering:crispEdges}
+#line{position:absolute;top:22px;bottom:22px;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
+input[type=range]{--at:0%;-webkit-appearance:none;appearance:none;display:block;position:relative;z-index:1;width:100%;height:44px;margin:0;border-radius:22px;background:none;cursor:pointer;touch-action:pan-y}
+input[type=range].p{color:var(--p)} input[type=range].t{color:var(--t)}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,currentColor var(--at),var(--rail) 0)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,currentColor var(--at),var(--rail) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border-radius:50%;border:4px solid var(--card);background:currentColor;box-shadow:0 1px 5px #0006}
+input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px;border-radius:50%;border:4px solid var(--card);background:currentColor;box-shadow:0 1px 5px #0006}
+
+footer{margin-top:14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:14px;color:var(--soft)}
+footer a{color:inherit;text-underline-offset:3px}
+@media(min-width:560px){
+  body{background:var(--page);padding:32px 16px}
+  main{padding:24px;border-radius:28px}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Refrigerant P/T chart</h1>
+  <select id="gas" aria-label="Refrigerant"></select>
+
+  <fieldset class="side" id="side"><legend>Scale for blends</legend>
+    <label><input type="radio" name="side" id="bubble" value="0"><span>Bubble <small>liquid, subcooling</small></span></label>
+    <label><input type="radio" name="side" id="dew" value="1"><span>Dew <small>vapor, superheat</small></span></label>
+    <p>Not a blend, so one scale covers both</p>
+  </fieldset>
+
+  <div class="cap p"><label for="pNum">Pressure</label><output id="pNote"></output></div>
+  <div class="row">
+    <button class="step" type="button" data-k="p" data-d="-1" aria-label="Pressure down 1 psi">−</button>
+    <label class="field p"><input id="pNum" type="number" step="any" autocomplete="off" aria-label="Pressure in psig">psig</label>
+    <button class="step" type="button" data-k="p" data-d="1" aria-label="Pressure up 1 psi">+</button>
+  </div>
+
+  <div class="rule" id="rule">
+    <input class="p" id="pBar" type="range" step="any" aria-label="Pressure">
+    <svg id="ticks" aria-hidden="true"></svg>
+    <input class="t" id="tBar" type="range" step="any" aria-label="Temperature">
+    <div id="line"></div>
+  </div>
+
+  <div class="cap t"><label for="tNum">Temperature</label><output id="tNote"></output></div>
+  <div class="row">
+    <button class="step" type="button" data-k="t" data-d="-1" aria-label="Temperature down 1 degree">−</button>
+    <label class="field t"><input id="tNum" type="number" step="any" autocomplete="off" aria-label="Temperature in degrees Fahrenheit">°F</label>
+    <button class="step" type="button" data-k="t" data-d="1" aria-label="Temperature up 1 degree">+</button>
+  </div>
+
+  <footer><span>Gauge pressure at sea level</span><a href="https://kreiggott.github.io/">Kreiggott Games</a></footer>
+</main>
+
+<script>
+{
+/* ---------- THE REFRIGERANTS ----------
+   Formula, the same for every refrigerant:
+
+     u       = 500 / (degF + 459.67) - 1
+     ln(P)   = c0 + c1*u + c2*u^2 + c3*u^3 + ...      P in psia
+     psig    = P - 14.696
+
+   "c" holds one list of numbers for a single refrigerant, or two for a
+   blend: the bubble (liquid) curve first, then the dew (vapor) curve.
+   Fitted from -40 to 150 degF. Where the numbers come from:
+     R-22, R-32, R-134a, R-404A, R-407C, R-410A, R-427A: CoolProp property library,
+       checked against Arkema's Forane pressure-temperature chart
+     R-454B: Chemours Opteon XL41 thermodynamic tables
+     MO99 (R-438A): Chemours/DuPont MO99 pressure-temperature chart
+   To add one, add a line. The menu and scales build themselves. */
+const GASES = [
+  { name: "R-410A", c: [
+    [4.899663, -8.547959, -0.4509822, -1.694752, 3.11644, -25.04421, 81.66895],
+    [4.896369, -8.549134, -0.4450627, -1.775505, 3.460863, -27.01214, 86.35405] ] },
+  { name: "R-22", c: [
+    [4.427667, -8.713795, -0.7608147, -1.230016, 2.456441, -7.905769, 18.12027] ] },
+  { name: "MO99", also: "R-438A", c: [
+    [4.496059, -8.694662, -0.7384413, -1.762551, 2.892],
+    [4.326451, -9.284446, -1.142026, -2.998536, 6.934424] ] },
+  { name: "R-427A", c: [
+    [4.522237, -8.679483, -0.6735459, -1.330726, 2.446779, -6.256297, 14.00094],
+    [4.335706, -9.33214, -1.071294, -1.914586, 3.887568, -20.81971, 61.20533] ] },
+  { name: "R-32", c: [
+    [4.915728, -8.589693, -0.3867113, -1.760425, 3.382003, -16.53955, 48.01011] ] },
+  { name: "R-454B", c: [
+    [4.847153, -8.532777, -0.4657204, -1.673423, 1.616594, -11.05071, 64.8411],
+    [4.806989, -8.588001, -0.3004681, -1.996458, -0.1573658, -23.44882, 154.6834] ] },
+  { name: "R-404A", c: [
+    [4.626638, -8.470462, -0.4869624, -1.797007, 2.971333, -25.12233, 86.05881],
+    [4.611536, -8.539894, -0.5695174, -1.87591, 2.800193, -29.05293, 102.4937] ] },
+  { name: "R-407C", c: [
+    [4.558909, -8.710252, -0.7118196, -1.285284, 2.328022, -5.448766, 11.70754],
+    [4.360981, -9.365868, -1.03672, -1.91678, 3.908447, -20.92369, 61.31678] ] },
+  { name: "R-134a", c: [
+    [3.913235, -9.687168, -1.291028, -1.28988, 2.637789, -7.220428, 16.65587] ] },
+];
+const ATM = 14.696, TMIN = -40, TMAX = 150;
+const EDGE = 16;   /* half a slider handle: where the scales start and stop */
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = v => (Math.round(v * 10) / 10 + 0).toFixed(1);
+
+/* what the person last set: kind "t" or "p", and its value */
+let gas = GASES[0], side = 0, kind = "t", val = 40, cursor = 0, labels = [];
+
+const curve = () => gas.c[Math.min(side, gas.c.length - 1)];
+function psig(f) {
+  const u = 500 / (f + 459.67) - 1;
+  return Math.exp(curve().reduceRight((sum, c) => sum * u + c, 0)) - ATM;
+}
+/* pressure always rises with temperature, so halve the range until it lands */
+function degF(p) {
+  let lo = TMIN, hi = TMAX;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (psig(m) < p) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+const limits = k => k === "t" ? [TMIN, TMAX] : [psig(TMIN), psig(TMAX)];
+
+/* typing = the box being typed in, which must not be rewritten mid-keystroke */
+function show(typing) {
+  const [lo, hi] = limits(kind), v = clamp(val, lo, hi), off = v !== val && fmt(v) !== fmt(val);
+  const t = kind === "t" ? v : degF(v), p = kind === "p" ? v : psig(t);
+  if (typing !== $("tNum")) $("tNum").value = off && typing ? "" : fmt(t);
+  if (typing !== $("pNum")) $("pNum").value = off && typing ? "" : fmt(p);
+  $("tBar").value = $("pBar").value = t;
+  $("tBar").setAttribute("aria-valuetext", fmt(t) + " degrees F");
+  $("pBar").setAttribute("aria-valuetext", fmt(p) + " psig");
+  place((t - TMIN) / (TMAX - TMIN));
+  fit();
+  const range = "Range " + (fmt(lo) + " to " + fmt(hi)).replace(/-/g, "−");
+  $("tNote").textContent = off && kind === "t" ? range : "";
+  $("pNote").textContent = off && kind === "p" ? range : fmt(p) < 0 ? "Vacuum, " + fmt(-p * 2.036) + " inHg" : "";
+  try { localStorage.setItem("kg-ptchart", JSON.stringify({ gas: gas.name, side, kind, val: v })); } catch (e) {}
+}
+/* move the cursor line, and hide any scale number it would run through */
+function place(at) {
+  cursor = at;
+  $("line").style.left = "calc(" + EDGE + "px + (100% - " + 2 * EDGE + "px) * " + at + ")";
+  $("pBar").style.setProperty("--at", at * 100 + "%"); $("tBar").style.setProperty("--at", at * 100 + "%");
+  const X = EDGE + ($("ticks").clientWidth - 2 * EDGE) * at;
+  for (const q of labels) q.el.style.opacity = Math.abs(q.X - X) < q.w / 2 ? 0 : 1;
+}
+/* keep each number box as wide as its number, so the unit sits beside it */
+function fit() {
+  for (const n of [$("pNum"), $("tNum")]) n.style.width = Math.max(2, n.value.length - (n.value.includes(".") ? .5 : 0)) + "ch";
+}
+function set(k, v, typing) { kind = k; val = v; show(typing); }
+
+/* tick marks: draw each size of step only where there is room for it */
+function ticks() {
+  const svg = $("ticks"), W = svg.clientWidth, x = f => EDGE + (W - 2 * EDGE) * (f - TMIN) / (TMAX - TMIN);
+  if (!W) return;
+  const scale = (cls, at, lo, hi, steps, base, dir, fits) => {
+    const seen = new Set(), put = []; let d = "", text = "";
+    for (const [s, len] of steps) {
+      const first = Math.ceil(lo / s - 1e-9) * s;
+      for (let v = first; v <= hi + 1e-9; v += s) {
+        if (seen.has(v)) continue;
+        const X = at(v), near = v + s <= hi ? at(v + s) - X : X - at(v - s);
+        if (near < 4) continue;
+        seen.add(v);
+        d += "M" + Math.round(X) + " " + base + "v" + dir * len;
+        const w = String(v).length * 7.8 + 8;
+        if (len >= 10 && fits(v, near, w) && put.every(q => Math.abs(q.X - X) >= (q.w + w) / 2)) {
+          put.push({ X, w });
+          text += '<text x="' + clamp(X, w / 2 - 4, W - w / 2 + 4) + '" y="' + (base + dir * 25 + 5) + '">' + String(v).replace("-", "−") + "</text>";
+        }
+      }
+    }
+    return '<g class="' + cls + '"><path d="' + d + '"/>' + text + "</g>";
+  };
+  const [a, b] = limits("p");
+  const deg = [10, 20, 40].find(s => x(s) - x(0) >= 34) || 40;
+  svg.innerHTML =
+    scale("p", v => x(degF(v)), a, b, [[200, 14], [100, 14], [50, 14], [10, 10], [5, 7], [1, 5]], 1, 1, (v, near, w) => v < 50 || v % 50 === 0 || near >= w) +
+    scale("t", x, TMIN, TMAX, [[10, 14], [5, 8], [1, 5]], svg.clientHeight - 1, -1, v => v % deg === 0);
+  labels = [...svg.querySelectorAll("text")].map(el => ({ el, X: +el.getAttribute("x"), w: el.textContent.length * 7.8 + 8 }));
+  place(cursor);
+}
+
+function pick() {
+  const blend = gas.c.length > 1;
+  $("gas").value = gas.name;
+  $("side").classList.toggle("one", !blend);
+  $("bubble").checked = !side; $("dew").checked = !!side;
+  ticks(); show();
+}
+
+for (const g of GASES) $("gas").add(new Option(g.name + (g.also ? " (" + g.also + ")" : ""), g.name));
+$("gas").onchange = e => { gas = GASES.find(g => g.name === e.target.value); pick(); };
+$("bubble").onchange = $("dew").onchange = e => { side = +e.target.value; pick(); };
+
+for (const k of ["t", "p"]) {
+  const num = $(k + "Num"), bar = $(k + "Bar");
+  bar.min = TMIN; bar.max = TMAX;
+  num.oninput = () => { fit(); if (num.value !== "") set(k, +num.value, num); };
+  num.onchange = () => show();
+  num.onblur = () => { const [lo, hi] = limits(kind); val = clamp(val, lo, hi); show(); };
+  num.onfocus = () => num.select();
+  num.onkeydown = e => {
+    if (e.key === "Enter") num.blur();
+    const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (d) { e.preventDefault(); nudge(k, d); }
+  };
+  /* dragging lands on whole degrees or whole psi */
+  bar.oninput = () => {
+    const [lo, hi] = limits(k), raw = k === "t" ? +bar.value : psig(+bar.value);
+    set(k, clamp(Math.round(raw), lo, hi));
+  };
+  bar.onkeydown = e => {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10, Home: -1e4, End: 1e4 }[e.key];
+    if (d) { e.preventDefault(); nudge(k, d); }
+  };
+}
+function nudge(k, d) {
+  const [lo, hi] = limits(k), now = +$(k + "Num").value;
+  /* from 118.8, up goes to 119 and down goes to 118 */
+  const to = Math.abs(d) > 1 ? now + d : d > 0 ? Math.floor(now + 1e-6) + 1 : Math.ceil(now - 1e-6) - 1;
+  set(k, clamp(to, lo, hi));
+}
+document.querySelectorAll(".step").forEach(b => b.onclick = () => nudge(b.dataset.k, +b.dataset.d));
+
+try {
+  const s = JSON.parse(localStorage.getItem("kg-ptchart"));
+  const g = s && GASES.find(g => g.name === s.gas);
+  if (g && isFinite(s.val)) { gas = g; side = s.side ? 1 : 0; kind = s.kind === "p" ? "p" : "t"; val = +s.val; }
+} catch (e) {}
+pick();
+const resized = new ResizeObserver(ticks);
+resized.observe($("rule"));
+}
+</script>
+</body>
+</html>
