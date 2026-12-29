@@ -13,6 +13,7 @@
   color-scheme:light dark;
   --page:light-dark(#e9e9e7,#101011); --card:light-dark(#fff,#1b1b1d); --fill:light-dark(#f1f1ef,#2a2a2d); --rail:light-dark(#d9d9d6,#414146);
   --ink:light-dark(#161618,#f4f4f2); --soft:light-dark(#5c5c60,#a9a9ae);
+  --grip:repeating-linear-gradient(90deg,var(--card) 0 2px,#0000 2px 8px);
   --p:light-dark(#0b62d6,#6aabff); --t:light-dark(#c74300,#ff9152);
 }
 :root[data-theme=light]{color-scheme:light}
@@ -21,8 +22,10 @@
 html{-webkit-text-size-adjust:100%}
 body{background:var(--card);color:var(--ink);font:16px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:460px;margin:0 auto;background:var(--card);
-  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-h1{font-size:20px;font-weight:650;margin-bottom:10px}
+  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+h1{font-size:20px;font-weight:650}
+header a{font-size:14px;color:var(--soft);text-underline-offset:3px;white-space:nowrap}
 :focus-visible{outline:3px solid var(--p);outline-offset:2px}
 button,select,input{font:inherit;color:inherit}
 
@@ -65,8 +68,21 @@ input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:line
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border-radius:50%;border:4px solid var(--card);background:currentColor;box-shadow:0 1px 5px #0006}
 input[type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px;border-radius:50%;border:4px solid var(--card);background:currentColor;box-shadow:0 1px 5px #0006}
 
-footer{margin-top:14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:14px;color:var(--soft)}
-footer a{color:inherit;text-underline-offset:3px}
+/* the slide button at the very bottom, clear of the numbers and scales */
+#grip{height:60px;margin-top:10px;border-radius:16px;background:var(--fill)}
+#grip::-webkit-slider-runnable-track{height:60px;background:none}
+#grip::-moz-range-track{height:60px;background:none}
+#grip::-webkit-slider-thumb{width:76px;height:52px;margin-top:4px;border:4px solid var(--fill);border-block:0;border-radius:16px;box-shadow:none;background:var(--grip) center/18px 20px no-repeat var(--ink)}
+#grip::-moz-range-thumb{width:76px;height:52px;border:4px solid var(--fill);border-block:0;border-radius:16px;box-shadow:none;background:var(--grip) center/18px 20px no-repeat var(--ink)}
+
+.ver{margin-top:6px;text-align:center;font-size:13px;line-height:16px;color:var(--soft)}
+/* short phone screens: tighten up so the slide button stays in view */
+@media(max-height:660px) and (max-width:559px){
+  main{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  header{margin-bottom:6px} select{height:46px} .side{height:50px;margin:8px 0 8px}
+  .cap{margin-bottom:3px} .step,.field,.field input{height:54px;line-height:54px} .field input{font-size:40px}
+  .rule{margin:2px 0} .rule svg{height:66px} #grip{margin-top:6px} .ver{margin-top:4px}
+}
 @media(min-width:560px){
   body{background:var(--page);padding:32px 16px}
   main{padding:24px;border-radius:28px}
@@ -75,7 +91,7 @@ footer a{color:inherit;text-underline-offset:3px}
 </head>
 <body>
 <main>
-  <h1>Refrigerant P/T chart</h1>
+  <header><h1>Refrigerant P/T chart</h1><a href="https://kreiggott.github.io/">Kreiggott Games</a></header>
   <select id="gas" aria-label="Refrigerant"></select>
 
   <fieldset class="side" id="side"><legend>Scale for blends</legend>
@@ -105,7 +121,8 @@ footer a{color:inherit;text-underline-offset:3px}
     <button class="step" type="button" data-k="t" data-d="1" aria-label="Temperature up 1 degree">+</button>
   </div>
 
-  <footer><span>Gauge pressure at sea level</span><a href="https://kreiggott.github.io/">Kreiggott Games</a></footer>
+  <input id="grip" type="range" step="any" aria-label="Slide both scales">
+  <p class="ver">v1.1</p>
 </main>
 
 <script>
@@ -180,14 +197,15 @@ function show(typing) {
   const t = kind === "t" ? v : degF(v), p = kind === "p" ? v : psig(t);
   if (typing !== $("tNum")) $("tNum").value = off && typing ? "" : fmt(t);
   if (typing !== $("pNum")) $("pNum").value = off && typing ? "" : fmt(p);
-  $("tBar").value = $("pBar").value = t;
+  $("tBar").value = $("pBar").value = $("grip").value = t;
   $("tBar").setAttribute("aria-valuetext", fmt(t) + " degrees F");
   $("pBar").setAttribute("aria-valuetext", fmt(p) + " psig");
+  $("grip").setAttribute("aria-valuetext", fmt(t) + " degrees F, " + fmt(p) + " psig");
   place((t - TMIN) / (TMAX - TMIN));
   fit();
   const range = "Range " + (fmt(lo) + " to " + fmt(hi)).replace(/-/g, "−");
   $("tNote").textContent = off && kind === "t" ? range : "";
-  $("pNote").textContent = off && kind === "p" ? range : fmt(p) < 0 ? "Vacuum, " + fmt(-p * 2.036) + " inHg" : "";
+  $("pNote").textContent = off && kind === "p" ? range : fmt(p) < 0 ? "Vacuum, " + fmt(-p * 2.036) + " inHg" : "Gauge, at sea level";
   try { localStorage.setItem("kg-ptchart", JSON.stringify({ gas: gas.name, side, kind, val: v })); } catch (e) {}
 }
 /* move the cursor line, and hide any scale number it would run through */
@@ -249,8 +267,7 @@ $("gas").onchange = e => { gas = GASES.find(g => g.name === e.target.value); pic
 $("bubble").onchange = $("dew").onchange = e => { side = +e.target.value; pick(); };
 
 for (const k of ["t", "p"]) {
-  const num = $(k + "Num"), bar = $(k + "Bar");
-  bar.min = TMIN; bar.max = TMAX;
+  const num = $(k + "Num");
   num.oninput = () => { fit(); if (num.value !== "") set(k, +num.value, num); };
   num.onchange = () => show();
   num.onblur = () => { const [lo, hi] = limits(kind); val = clamp(val, lo, hi); show(); };
@@ -260,6 +277,11 @@ for (const k of ["t", "p"]) {
     const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
     if (d) { e.preventDefault(); nudge(k, d); }
   };
+}
+/* the slide button at the bottom works just like the temperature slider */
+for (const [id, k] of [["tBar", "t"], ["pBar", "p"], ["grip", "t"]]) {
+  const bar = $(id);
+  bar.min = TMIN; bar.max = TMAX;
   /* dragging lands on whole degrees or whole psi */
   bar.oninput = () => {
     const [lo, hi] = limits(k), raw = k === "t" ? +bar.value : psig(+bar.value);
