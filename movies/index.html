@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https:; img-src 'self' blob: https://image.tmdb.org; base-uri 'none'; form-action 'none'">
+<title>My Movies</title>
+<meta name="description" content="A DVD and Blu-ray collection kept on your phone.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eef0f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14161c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Movies">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home" class="view">
+  <header class="top">
+    <h1 tabindex="-1">My Movies</h1>
+    <p id="count"></p>
+    <button id="openSettings" class="plain">Settings</button>
+  </header>
+  <p id="tabWarning" class="note" hidden>You are in a Safari tab. Movies added here will not show up in the Home Screen app, so open the app from its icon instead.</p>
+  <button id="update" class="note" hidden>A new version is ready. Tap to update.</button>
+  <div class="find">
+    <input id="search" type="search" placeholder="Title, actor, shelf…" aria-label="Search my movies" autocomplete="off" enterkeyhint="search">
+    <button id="openFilters" class="quiet" aria-expanded="false" aria-controls="filters">Sort &amp; filter</button>
+  </div>
+  <div id="filters" hidden>
+    <label>Sort by<select id="sort">
+      <option value="title">Title, A to Z</option><option value="added">Newest added</option>
+      <option value="yearDown">Year, newest first</option><option value="yearUp">Year, oldest first</option><option value="shelf">Shelf location</option>
+    </select></label>
+    <label>Format<select id="fFormat"><option value="">All formats</option><option>DVD</option><option>Blu-ray</option><option>4K</option></select></label>
+    <label>Genre<select id="fGenre"></select></label>
+    <label>Shelf<select id="fShelf"></select></label>
+    <label>Ripped to server<select id="fRipped"><option value="">Either</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <button id="clearFilters" class="quiet">Clear filters</button>
+  </div>
+  <div id="grid"></div>
+  <div id="empty" hidden></div>
+  <nav class="dock">
+    <button id="scanBtn" class="go">Scan a barcode</button>
+    <button id="typeBtn" class="quiet">Type a title</button>
+  </nav>
+</main>
+
+<main id="scan" class="view" hidden>
+  <header class="top"><h1 tabindex="-1">Scan a barcode</h1><button class="plain" data-home>Cancel</button></header>
+  <div id="cam"><video id="video" playsinline muted autoplay></video></div>
+  <p id="scanMsg" role="status"></p>
+  <form id="codeForm" class="row">
+    <input id="code" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Or type the barcode number" aria-label="Barcode number">
+    <button class="quiet">Look up</button>
+  </form>
+  <button id="scanAgain" class="go" hidden>Start the camera again</button>
+</main>
+
+<main id="owned" class="view" hidden>
+  <header class="top"><h1 tabindex="-1">You already own this</h1><button class="plain" data-home>Done</button></header>
+  <p id="ownedMsg"></p>
+  <div id="ownedList" class="list"></div>
+  <button id="ownedBox" class="go">Add another movie from this box set</button>
+  <button id="ownedCopy" class="quiet">Add a second copy</button>
+  <button id="ownedScan" class="quiet">Scan a different barcode</button>
+</main>
+
+<main id="match" class="view" hidden>
+  <header class="top"><h1 tabindex="-1">Find the movie</h1><button class="plain" data-home>Cancel</button></header>
+  <p id="matchCode" class="soft"></p>
+  <form id="matchForm" class="row">
+    <input id="query" type="search" autocomplete="off" placeholder="Movie title" aria-label="Movie title" enterkeyhint="search">
+    <button class="go">Search</button>
+  </form>
+  <p id="matchMsg" role="status"></p>
+  <button id="matchKey" class="quiet" hidden>Open Settings</button>
+  <div id="matchList" class="list"></div>
+  <button id="byHand" class="quiet">Fill in the details myself</button>
+</main>
+
+<main id="edit" class="view" hidden>
+  <header class="top"><h1 tabindex="-1" id="editTitle">Add movie</h1><button id="editCancel" class="plain">Cancel</button></header>
+  <p id="editOwned" class="note" role="status" hidden></p>
+  <form id="editForm" novalidate autocomplete="off">
+    <div class="posterRow">
+      <div id="editPoster"></div>
+      <div class="stack">
+        <button type="button" id="photoBtn" class="quiet">Use my own photo</button>
+        <input id="photo" type="file" accept="image/*" hidden>
+        <button type="button" id="tmdbPoster" class="quiet" hidden>Use the TMDB poster</button>
+        <button type="button" id="noPoster" class="quiet" hidden>Remove picture</button>
+      </div>
+    </div>
+    <label>Title<input id="eTitle" required></label>
+    <fieldset><legend>Format</legend><div class="choice">
+      <label><input type="radio" name="format" value="DVD"><span>DVD</span></label>
+      <label><input type="radio" name="format" value="Blu-ray"><span>Blu-ray</span></label>
+      <label><input type="radio" name="format" value="4K"><span>4K</span></label>
+    </div></fieldset>
+    <label>Shelf location<input id="eShelf" list="shelves" placeholder="Such as Living room, shelf 2"></label>
+    <datalist id="shelves"></datalist>
+    <label class="switch"><input id="eRipped" type="checkbox"><span>Ripped to server</span></label>
+    <label>Notes<textarea id="eNotes" rows="2"></textarea></label>
+    <details id="eMore"><summary>Movie info and barcode</summary>
+      <div class="two"><label>Year<input id="eYear" inputmode="numeric" maxlength="4"></label>
+      <label>Runtime, minutes<input id="eRuntime" inputmode="numeric" maxlength="4"></label></div>
+      <label>Genre<input id="eGenre" placeholder="Separate with commas"></label>
+      <label>Cast<textarea id="eCast" rows="2"></textarea></label>
+      <label>Plot<textarea id="ePlot" rows="5"></textarea></label>
+      <label>Barcode<input id="eBarcode" inputmode="numeric" maxlength="14"></label>
+    </details>
+    <p id="editMsg" class="error" role="alert"></p>
+    <button class="go" value="done">Save</button>
+    <div id="addMore" class="stack">
+      <button class="quiet" value="scan">Save and scan the next one</button>
+      <button class="quiet" value="box" id="saveBox">Save and add another from this box set</button>
+    </div>
+  </form>
+</main>
+
+<main id="detail" class="view" hidden>
+  <header class="top"><button class="plain back" data-home>Back</button><button id="dEdit" class="plain">Edit</button></header>
+  <div id="dBody"></div>
+  <button id="dBox" class="quiet">Add another movie with this barcode</button>
+  <button id="dDelete" class="quiet danger">Delete this movie</button>
+</main>
+
+<main id="settings" class="view" hidden>
+  <header class="top"><h1 tabindex="-1">Settings</h1><button class="plain" data-home>Done</button></header>
+
+  <section>
+    <h2>Backup</h2>
+    <p id="backupInfo"></p>
+    <button id="export" class="go">Export a backup</button>
+    <button id="shareBackup" class="go" hidden>Save the backup file</button>
+    <button id="import" class="quiet">Import a backup</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+    <p id="backupMsg" role="status"></p>
+    <p id="storageInfo" class="soft"></p>
+  </section>
+
+  <section>
+    <h2>TMDB key</h2>
+    <p>Needed for posters and movie info. It is stored only on this phone and is left out of backups.</p>
+    <form id="keyForm" class="stack">
+      <input id="key" aria-label="TMDB key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your key here">
+      <button class="go">Save and test the key</button>
+    </form>
+    <p id="keyMsg" role="status"></p>
+    <details><summary>How to get a key</summary><ol>
+      <li>Make a free account at <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org</a> and confirm it from the email they send.</li>
+      <li>Sign in, open your profile picture, then Settings, then API.</li>
+      <li>Ask for a Developer key for personal use and fill in the short form.</li>
+      <li>Copy the API Key and paste it above.</li>
+    </ol></details>
+  </section>
+
+  <section>
+    <h2>Barcode relay</h2>
+    <p>UPCitemdb does not answer web pages directly, so barcode lookups go through your own relay. Without one, you type the title after scanning.</p>
+    <form id="relayForm" class="stack" novalidate>
+      <input id="relay" type="url" aria-label="Relay address" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://">
+      <button class="quiet">Save the relay address</button>
+    </form>
+    <p id="relayMsg" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Credits</h2>
+    <img src="tmdb.svg" alt="TMDB" width="185" height="24">
+    <p>Movie info and posters come from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</p>
+    <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    <p>Barcode lookups come from <a href="https://www.upcitemdb.com" target="_blank" rel="noopener">UPCitemdb</a>. The scanner is <a href="lib/LICENSES.txt" target="_blank">barcode-detector and zxing-wasm</a>.</p>
+  </section>
+</main>
+
+<dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle"></h2><p id="askText"></p>
+  <div class="stack"><button id="askYes" class="go"></button><button id="askNo" class="quiet">Cancel</button></div></dialog>
+<div id="toast" role="status"></div>
+
+<script src="lib/barcode-detector.js" defer></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>
