@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Movie scan test</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14161c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scan test">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#14161c;--card:#1f232c;--ink:#f3f4f6;--soft:#a7adba;--go:#f5b83d;--ok:#5ed08a;--bad:#ff8a7a}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,sans-serif;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+main{max-width:480px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:24px}
+h2{font-size:18px;margin-bottom:6px}
+section{background:var(--card);border-radius:14px;padding:16px;display:grid;gap:12px}
+p{color:var(--soft)}
+button,input{font:inherit;min-height:48px;border-radius:10px;border:0;width:100%}
+button{background:var(--go);color:#1b1400;font-weight:650;cursor:pointer}
+button.quiet{background:#343a47;color:var(--ink)}
+button:disabled{opacity:.5}
+input{background:#0d0f13;color:var(--ink);padding:0 14px;border:1px solid #474e5d;font-size:18px}
+label{color:var(--soft);display:grid;gap:6px}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+#view{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#000}
+#view video{width:100%;height:100%;object-fit:cover;display:block}
+#view::after{content:"";position:absolute;inset:28% 8%;border:3px solid var(--go);border-radius:10px;pointer-events:none}
+[hidden]{display:none!important}
+.out{color:var(--ink);overflow-wrap:anywhere}
+.out.ok{color:var(--ok)}.out.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Movie scan test</h1>
+  <p id="mode"></p>
+
+  <section>
+    <div><h2>Test 1: scan a barcode</h2><p>Hold a DVD or Blu-ray case so its barcode fills the yellow box.</p></div>
+    <div id="view" hidden><video id="video" playsinline muted autoplay></video></div>
+    <button id="scan">Start camera</button>
+    <p id="scanOut" class="out" role="status"></p>
+  </section>
+
+  <section>
+    <div><h2>Test 2: look it up</h2><p>Runs by itself after a scan. You can also type the numbers under the barcode.</p></div>
+    <label>Barcode number<input id="code" inputmode="numeric" autocomplete="off" maxlength="14"></label>
+    <button id="look">Look up on UPCitemdb</button>
+    <p id="lookOut" class="out" role="status"></p>
+  </section>
+
+  <button id="copy" class="quiet">Copy results</button>
+</main>
+<script src="lib/barcode-detector.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const results = { opened: standalone ? 'from the Home Screen icon' : 'in a browser tab', scan: 'not run', lookup: 'not run' };
+$('mode').textContent = standalone
+  ? 'Opened from the Home Screen icon. This is the right way to run the tests.'
+  : 'Opened in a browser tab. In Safari, tap Share, then Add to Home Screen, and open it from the new icon.';
+
+function show(id, key, text, state) {
+  $(id).textContent = text;
+  $(id).className = 'out ' + (state || '');
+  if (key) results[key] = text;
+}
+
+// The last digit of a UPC-A or EAN-13 is a checksum of the others.
+function validCode(c) {
+  if (!/^(\d{12}|\d{13})$/.test(c)) return false;
+  const d = [...c.padStart(13, '0')].map(Number);
+  const sum = d.slice(0, 12).reduce((t, n, i) => t + n * (i % 2 ? 3 : 1), 0);
+  return (10 - sum % 10) % 10 === d[12];
+}
+// An EAN-13 that starts with 0 is a UPC-A with a zero in front.
+const tidy = c => c.length === 13 && c[0] === '0' ? c.slice(1) : c;
+
+const { BarcodeDetector, prepareZXingModule } = window.BarcodeDetectionAPI;
+prepareZXingModule({ overrides: { locateFile: (p, prefix) => p.endsWith('.wasm') ? new URL('lib/zxing_reader.wasm', document.baseURI).href : prefix + p } });
+const detector = new BarcodeDetector({ formats: ['upc_a', 'ean_13'] });
+
+let stream = null, run = 0;
+function stopCamera() {
+  run++;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('video').srcObject = null;
+  $('view').hidden = true;
+  $('scan').textContent = 'Start camera';
+}
+
+async function startCamera() {
+  const me = ++run;
+  $('scan').textContent = 'Stop camera';
+  show('scanOut', 'scan', 'Starting the camera…');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    stopCamera();
+    return show('scanOut', 'scan', 'Camera failed: this browser gives web pages no camera access.', 'bad');
+  }
+  let s;
+  try {
+    s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch (e) {
+    if (me !== run) return;
+    stopCamera();
+    return show('scanOut', 'scan', `Camera failed: ${e.name}: ${e.message}`, 'bad');
+  }
+  if (me !== run) return s.getTracks().forEach(t => t.stop());
+  stream = s;
+  const v = $('video');
+  $('view').hidden = false;
+  v.srcObject = s;
+  try { await v.play(); } catch (e) { /* autoplay covers it */ }
+  if (me !== run) return;
+  show('scanOut', 'scan', 'Camera is on. Looking for a barcode…');
+  const began = performance.now(), canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let last = '', frames = 0;
+  while (me === run) {
+    if (v.videoWidth) {
+      // Read only the part of the picture that shows on screen.
+      const box = v.clientWidth / v.clientHeight, vw = v.videoWidth, vh = v.videoHeight;
+      const w = Math.min(vw, vh * box), h = Math.min(vh, vw / box);
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(v, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, canvas.width, canvas.height);
+      let found;
+      try { found = await detector.detect(canvas); }
+      catch (e) {
+        if (me !== run) return;
+        stopCamera();
+        return show('scanOut', 'scan', `Scanner failed: ${e.name}: ${e.message}`, 'bad');
+      }
+      if (me !== run) return;
+      frames++;
+      const hit = found.map(f => f.rawValue).find(validCode);
+      // Two matching reads in a row guard against a misread.
+      if (hit && hit === last) {
+        const code = tidy(hit), secs = ((performance.now() - began) / 1000).toFixed(1);
+        stopCamera();
+        show('scanOut', 'scan', `Scanned ${code} in ${secs} seconds (camera ${vw}×${vh}, ${frames} frames).`, 'ok');
+        $('code').value = code;
+        return lookUp();
+      }
+      if (hit) last = hit;
+    }
+    await new Promise(r => setTimeout(r, 60));
+  }
+}
+$('scan').onclick = () => stream || $('scan').textContent === 'Stop camera'
+  ? (stopCamera(), show('scanOut', 'scan', 'Camera stopped before a barcode was read.'))
+  : startCamera();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && stream) { stopCamera(); show('scanOut', 'scan', 'Camera stopped because the app was hidden.'); }
+});
+
+async function lookUp() {
+  const code = $('code').value.replace(/\D/g, '');
+  if (!validCode(code)) return show('lookOut', null, 'That number is not a complete barcode. Check for a missing or wrong digit.', 'bad');
+  const url = 'https://api.upcitemdb.com/prod/trial/lookup?upc=' + code;
+  $('look').disabled = true;
+  show('lookOut', 'lookup', 'Looking up ' + code + '…');
+  try {
+    const r = await fetch(url);
+    const body = await r.json().catch(() => null);
+    const title = body?.items?.[0]?.title;
+    if (title) show('lookOut', 'lookup', `UPCitemdb answered the page. ${code}: ${title}`, 'ok');
+    else if (r.ok || r.status === 404) show('lookOut', 'lookup', `UPCitemdb answered the page, but it has no match for ${code}.`, 'ok');
+    else show('lookOut', 'lookup', `UPCitemdb answered the page with status ${r.status}: ${body?.message || body?.code || 'no details'}`, 'bad');
+  } catch (e) {
+    // A blocked reply and a dead connection look the same to fetch, so ask again without needing to read the reply.
+    const reached = await fetch(url, { mode: 'no-cors' }).then(() => true, () => false);
+    show('lookOut', 'lookup', reached
+      ? 'Blocked: UPCitemdb was reached, but it does not let this page read the answer. A relay is needed.'
+      : 'Could not reach UPCitemdb. Check the internet connection and try again.', 'bad');
+  }
+  $('look').disabled = false;
+}
+$('look').onclick = lookUp;
+
+$('copy').onclick = async () => {
+  const text = `Opened: ${results.opened}\nScan: ${results.scan}\nLookup: ${results.lookup}\nPhone: ${navigator.userAgent}`;
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; }
+  catch (e) { $('copy').textContent = 'Copy failed. Please take a screenshot.'; }
+  setTimeout(() => $('copy').textContent = 'Copy results', 2500);
+};
+</script>
+</body>
+</html>
