@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Easter Egg Hunt</title>
-<meta name="description" content="A cartoon hidden-object game. Painted Easter eggs are tucked behind bushes, flower pots, toys and furniture in a backyard or a living room. Find them all before the blizzard, the flood or the power failure.">
-<meta name="claude:search" content="A cartoon hidden-object game. Painted Easter eggs are tucked behind bushes, flower pots, toys and furniture in a backyard or a living room, and the player taps each one to collect it. Levels slowly get harder, with options for an easy game, a timer and a hidden egg count. Every fifth level is a wild bonus, such as a blizzard, a flood or a power failure. Points buy hints, each level ends with a guess at a prize egg, and Freeplay opens any level.">
+<meta name="description" content="A cartoon hidden-object game. Painted Easter eggs are tucked behind bushes, flower pots, toys and furniture in a backyard, a living room, a construction site or a department store. Find them all before the blizzard, the flood or the power failure.">
+<meta name="claude:search" content="A cartoon hidden-object game. Painted Easter eggs are tucked behind bushes, flower pots, toys and furniture in a backyard, a living room, a construction site or a department store, and the player taps each one to collect it. Levels slowly get harder, with options for an easy game, a timer and a hidden egg count. Every fifth level is a wild bonus, such as a blizzard, a flood or a power failure. Points buy hints, each level ends with a guess at a prize egg, and Freeplay opens any level.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#3c7a34">
 <meta name="mobile-web-app-capable" content="yes">
@@ -54,10 +54,6 @@ svg{display:block}
 #hud button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(20,50,30,.35)}
 #hud .icon{width:48px;padding:0;display:grid;place-items:center}
 #hint small{font-size:14px;opacity:.8}
-#hud .flash,#after .flash{display:flex;align-items:center;gap:9px}
-.flash i{width:42px;height:24px;border-radius:12px;background:#9aa89c;position:relative;margin-top:-3px}
-.flash i::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}
-.flash[aria-checked=true] i{background:#2f8f4e}.flash[aria-checked=true] i::after{left:21px}
 #finish{background:var(--pink)!important;color:#fff}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 20px 8px;border-radius:24px;width:max-content;max-width:calc(calc(var(--vw)*100) - 32px);text-align:center;pointer-events:none}
 #missed{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;background:var(--paper);border-radius:30px;padding:10px 12px 10px 24px;box-shadow:0 5px 0 rgba(20,50,30,.4);width:max-content;max-width:calc(calc(var(--vw)*100) - 24px)}
@@ -75,7 +71,7 @@ h1{margin:0;font-weight:800;font-size:clamp(54px,min(calc(var(--vw)*14),calc(var
 a.plain{display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none}
 a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 #places{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:26px;background:#d5e5c4;margin-bottom:10px}
-#places button{min-height:44px;padding:3px 8px 0;border-radius:22px;background:none;font-size:18px}
+#places button{min-height:44px;padding:3px 4px 0;border-radius:22px;background:none;font-size:16px;white-space:nowrap}
 #places [aria-pressed=true]{background:var(--ink);color:#fff}
 #main,#free{display:grid;gap:8px}
 #main{grid-template-columns:1fr 1fr}#main>*{grid-column:1/-1}#main>#toFree,#main>a{grid-column:auto;padding-left:6px;padding-right:6px}#main>a{font-size:16px;white-space:nowrap}
@@ -110,23 +106,34 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 #pause .card>button{display:block;width:100%;margin-top:10px}#pause .card>a{margin-top:10px}
 #done,#pause{background:rgba(20,55,35,.35)}
 #pause{background:rgba(20,55,35,.6);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)} /* no studying the yard while the clock is stopped */
-#after .plain{margin:0 auto 12px;display:block}
-#after #leave{margin:14px auto 0}
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:10px}.bar h2{margin:0;padding-top:4px}.bar span{margin-right:auto;padding:4px 13px 1px;border-radius:16px;background:#fff3cf;font-weight:800;white-space:nowrap}.bar .go{min-height:46px;padding:4px 24px 0}
+#prize{padding:0 7px}#prize canvas{width:44px;height:44px}
+#after{display:grid;grid-template-columns:1fr 1fr;gap:9px}#after>p,#after>#next,#after>#leave{grid-column:1/-1}#after>p{margin:0}#after .plain,#after #leave{margin:0}#next{width:max-content;min-width:60%;margin:0 auto 3px}#leave{background:none!important;min-height:38px}
+#shop,#shelf{background:rgba(20,55,35,.55);justify-content:flex-start;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}#shop .card,#shelf .card{margin-top:auto;margin-bottom:auto}
+#shop .card{max-width:760px}#shop h3{margin:14px 0 8px;font-size:20px;text-align:left}
+#hintWare{display:flex;align-items:center;gap:14px;padding:8px 14px;border-radius:20px;background:var(--soft);text-align:left;line-height:1.25}#hintWare>span{flex:1}#hintWare b{display:block;font-size:20px;line-height:1.1}#hintWare svg{flex:none}#buyHint{background:var(--pink);color:#fff;font-weight:800;white-space:nowrap}
+#wares{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
+#wares button{display:flex;flex-direction:column;align-items:center;padding:8px 6px 9px;border-radius:20px;background:var(--soft);line-height:1.15;font-size:15px}#wares button:hover{background:#dcebcb}#wares canvas{width:92px;height:92px}#wares b{margin:3px 0 6px}#wares span{margin-top:auto;padding:5px 13px 2px;border-radius:14px;background:var(--pink);color:#fff;font-weight:800}
+#wares .poor span,#buyHint.poor{background:#dfe5d6;color:#4a5f50}#wares .own{background:#fff3cf}#wares .own span{background:none;color:var(--ink)}
+#shelf .card{max-width:1120px;width:max-content;padding:14px 18px 16px;--free:calc(var(--vh)*100 - 210px)}#cabinet{--shape:2.26;display:block;margin:0 auto;border-radius:16px;cursor:pointer;width:min(1084px,calc(var(--vw)*100 - 68px),max(250px,var(--free))*var(--shape));height:auto;aspect-ratio:var(--shape)}
+#shelf #label{margin:9px 0 0;min-height:23px}#decor{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;max-width:1060px}#decor button{min-height:38px;padding:3px 13px 0;border-radius:19px;background:#fff;box-shadow:inset 0 0 0 2px #c9d8b8;font-size:14px}#decor [aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:700px){#gap2{flex-basis:100%!important;height:0!important}}
 @media(min-width:701px){#gap2{display:none}}
 @media(max-width:420px){.stat{padding-right:13px;font-size:20px}.bare{padding:0 8px}}
 @media(max-height:860px){#title{gap:8px}#title h1{font-size:min(50px,calc(var(--vw)*13))}}
 @media(min-width:500px) and (max-height:860px){#levels{grid-template-columns:repeat(3,1fr);font-size:14px}#free{gap:6px}#free .check{min-height:48px}}
-@media(max-width:420px){#eggs button{font-size:13px}}
+@media(max-width:420px){#eggs button{font-size:13px}#places button{font-size:15px;padding:3px 2px 0}}
 @media(max-height:780px){#basket{width:140px}}
 @media(max-height:560px){
  .card{padding:12px 20px 14px}.card p{margin-bottom:8px}#basket{display:none}.card h2{font-size:27px}#choice canvas{width:104px}
- #places{margin-bottom:6px;padding:3px}#places button{min-height:36px;font-size:16px}
+ #places{margin-bottom:6px;padding:3px;grid-template-columns:.85fr 1fr 1.05fr 1.55fr}#places button{min-height:36px;font-size:14px;padding:3px 2px 0}
  #title{flex-direction:row;align-items:flex-start;gap:24px}#title>*{margin-top:auto;margin-bottom:auto}h1{font-size:min(74px,calc(var(--vw)*10))}#title .card{max-width:470px}
- #main,#free{gap:6px;grid-template-columns:1fr 1fr}#main{grid-template-columns:repeat(6,1fr)}#main>.check,#main>#again,#main>#toFree,#main>a{grid-column:span 2}#main>#again[hidden]~#toFree,#main>#again[hidden]~a{grid-column:span 3}#main>.plain{font-size:15px}#toMain,#go,#free h2,#free .label,#eggs,#levels,.rules{grid-column:1/-1}#free h2,#eggsLabel{display:none}
+ #main,#free{gap:6px;grid-template-columns:1fr 1fr}#main{grid-template-columns:repeat(12,1fr)}#main>.check{grid-column:span 4}#main>#again,#main>#titleShelf,#main>#toFree,#main>a{grid-column:span 3;padding-left:4px;padding-right:4px}#main>#again.sure{font-size:12px;line-height:1.1}#main>#again[hidden]~#titleShelf,#main>#again[hidden]~#toFree,#main>#again[hidden]~a{grid-column:span 4}#main>.plain{font-size:15px}#toMain,#go,#free h2,#free .label,#eggs,#levels,.rules{grid-column:1/-1}#free h2,#eggsLabel{display:none}
  .check{min-height:44px;padding:5px 12px 3px;gap:10px;font-size:12px;line-height:1.15}.check b{font-size:17px}.check input{width:26px;height:26px}#go{min-height:46px;font-size:21px;margin:1px 0 5px}#go small{font-size:13px}.rules{font-size:13px;line-height:1.25}#title .plain{min-height:40px}
  #levels{grid-template-columns:repeat(5,1fr);gap:5px;font-size:12px}#levels button,#eggs button{min-height:40px}#title{padding:8px 16px}
+ #done{padding:8px}#done .card{max-width:730px;padding:12px 20px;display:grid;grid-template-columns:auto 1fr;column-gap:20px;align-content:center}#done .card>*{grid-column:2}#done .card>p{margin-bottom:5px;line-height:1.25}#choice{grid-column:1!important;grid-row:1/6;flex-direction:column;justify-content:center;gap:8px;margin:0}#choice canvas{width:min(128px,calc(var(--vh)*50 - 30px))}#choice[hidden]~#after{grid-column:1/-1}#after{gap:6px}#after .rules{font-size:14px}#next{min-height:44px}#after .plain{min-height:40px}#after #leave{min-height:32px}
+ #shop,#shelf{padding:8px}#shelf .card{padding:8px 14px 9px;--free:calc(var(--vh)*100 - 118px)}#cabinet{width:min(1084px,calc(var(--vw)*100 - 48px),max(190px,var(--free))*var(--shape))}#shop .card{padding:10px 16px 14px}.bar{margin-bottom:6px}.bar h2{font-size:24px}.bar .go,.bar .plain{min-height:38px;font-size:17px}#shelf #label{margin:5px 0 0;font-size:15px;min-height:20px}#wares{grid-template-columns:repeat(5,1fr)}#wares canvas{width:72px;height:72px}#shop h3{margin:9px 0 6px;font-size:17px}
 }
 @media(max-height:350px){
  #title{padding:5px 12px}#title .card{padding:7px 14px 9px;border-radius:22px}#title .check{min-height:40px;padding:3px 9px 1px;font-size:11px}#title .check b{font-size:16px}#places button{min-height:32px}#go{min-height:42px}#title .plain{min-height:36px}#levels button,#eggs button{min-height:36px}
@@ -142,30 +149,31 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
   <div id="count" class="stat"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3C10 3 6 13 6 20a11 11 0 0 0 22 0C28 13 24 3 17 3Z" fill="#f58fb0" stroke="#1f3d2b" stroke-width="2.5"/><path d="M7 17l4-4 4 4 4-4 4 4 4-4M7 23l4-4 4 4 4-4 4 4 4-4" fill="none" stroke="#fff" stroke-width="2.4"/></svg><span id="num" aria-label="Eggs found"></span></div>
   <div id="points" class="stat"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 4l4 8.600 9.300 1.200-6.800 6.500 1.700 9.300L17 25l-8.200 4.600 1.700-9.300-6.800-6.500 9.300-1.200Z" fill="#ffd23f" stroke="#1f3d2b" stroke-width="2.5" stroke-linejoin="round"/></svg><span id="pts" aria-label="Points">0</span></div>
   <div id="time" class="stat"><svg viewBox="0 0 34 34" fill="none" stroke="#1f3d2b" stroke-width="2.800" stroke-linecap="round" aria-hidden="true"><circle cx="17" cy="19" r="11"/><path d="M17 12v7l4 3M13 4h8"/></svg><span id="clock" aria-label="Time left"></span></div>
+  <div id="prize" class="stat" role="img" hidden><canvas width="96" height="96"></canvas></div>
   <div id="gap"></div>
   <button id="mute" class="icon" aria-label="Sound"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#1f3d2b" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v6h4l6 5V5l-6 5Z" fill="#1f3d2b"/><path id="waves" d="M18 9.500a5 5 0 0 1 0 7M21 6.500a9 9 0 0 1 0 13"/><path id="cross" d="M18 10l6 6M24 10l-6 6"/></svg></button>
   <button id="menu" class="icon" aria-label="Pause and menu"><svg width="26" height="26" viewBox="0 0 26 26" stroke="#1f3d2b" stroke-width="5" stroke-linecap="round"><path d="M9 6v14M17 6v14"/></svg></button>
   <div id="gap2"></div>
   <button id="hint">Hint <small id="price"></small></button>
   <button id="finish">I'm done</button>
-  <button id="flash" class="flash"></button>
 </div>
 
 <div id="title" class="screen">
   <h1>Easter<br>Egg Hunt</h1>
   <div class="card">
-    <div id="places" role="group" aria-label="Where to hunt"><button data-place="backyard">Backyard</button><button data-place="livingroom">Living room</button></div>
+    <div id="places" role="group" aria-label="Where to hunt"><button data-place="backyard">Backyard</button><button data-place="livingroom">Living room</button><button data-place="construction">Construction</button><button data-place="store">Department store</button></div>
     <div id="main">
       <label class="check"><input type="checkbox" data-option="easy"><span><b>Easy</b> No bonus levels, stays easy.</span></label>
       <label class="check"><input type="checkbox" data-option="timer"><span><b>Timer</b> Beat the clock on every level.</span></label>
       <label class="check"><input type="checkbox" data-option="hide"><span><b>Hide egg count</b> You say when you're done.</span></label>
       <button id="go" class="go"><span>Start</span><small id="where"></small></button>
       <button id="again" class="plain" hidden>Start over</button>
+      <button id="titleShelf" class="plain">Prize shelf</button>
       <button id="toFree" class="plain">Freeplay</button>
       <a class="plain" href="https://kreiggott.github.io/">Kreiggott Games</a>
       <p class="rules" id="tip" hidden><b>Browser bars in the way?</b> Swipe up to shrink them. To play full screen, tap Share (it may be under •••), then Add to Home Screen, and open the game from there.</p>
-      <p class="rules">Win a level or pick the prize egg: +1 point. Tap where there's no egg: −1. After 2 free hints, each costs 1 point. <span id="bonusRule">Levels slowly get harder, and every fifth one is a wild bonus that pays 2 points.</span></p>
-      <p class="ver">v1.3</p>
+      <p class="rules">Win a level or pick the prize egg: +1 point. Tap where there's no egg: −1. Prizes you win hide in the next level: find them for your shelf. Spend points in the store between levels. <span id="bonusRule">Levels slowly get harder, and every fifth one is a wild bonus that pays 2 points.</span></p>
+      <p class="ver">v1.7</p>
     </div>
     <div id="free" hidden>
       <h2>Freeplay</h2>
@@ -192,19 +200,34 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
     <p id="doneText"></p>
     <div id="choice"><button aria-label="Left egg"><canvas width="300" height="300"></canvas></button><button aria-label="Right egg"><canvas width="300" height="300"></canvas></button></div>
     <p id="pick"></p>
-    <div id="after" hidden><p id="forecast" class="rules"></p><button id="flash2" class="plain flash"></button><button id="next" class="go">Next level</button><button id="leave" class="plain">Main menu</button></div>
+    <div id="after" hidden><p id="forecast" class="rules"></p><button id="next" class="go">Next level</button><button id="toShop" class="plain">Store</button><button id="toShelf" class="plain">Prize shelf</button><button id="leave" class="plain">Main menu</button></div>
   </div>
 </div>
+<div id="shop" class="screen" hidden><div class="card">
+  <div class="bar"><h2>Store</h2><span id="coins"></span><button id="shopShelf" class="plain">Prize shelf</button><button id="fromShop" class="go">Done</button></div>
+  <div id="hintWare"><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="20" fill="none" stroke="#1f3d2b" stroke-width="9" stroke-dasharray="14 7" stroke-linecap="round"/><circle cx="27" cy="27" r="20" fill="none" stroke="#ffd23f" stroke-width="4.500" stroke-dasharray="14 7" stroke-linecap="round"/><path d="M27 18c-4 0-7 6-7 10a7 7 0 0 0 14 0c0-4-3-10-7-10Z" fill="#f58fb0" stroke="#1f3d2b" stroke-width="2"/></svg><span><b>Hint</b> Circles the place where an egg is hiding. <span id="hintsHave"></span></span><button id="buyHint" class="plain" aria-label="Buy a hint for 5 points"></button></div>
+  <h3>For your prize shelf</h3><div id="wares"></div>
+</div></div>
+
+<div id="shelf" class="screen" hidden><div class="card">
+  <div class="bar"><h2>Prize shelf</h2><span id="shelfCount"></span><button id="fromShelf" class="go">Back</button></div>
+  <canvas id="cabinet" role="img" aria-label="Your trophies on their shelves"></canvas>
+  <p id="label" role="status"></p><div id="decor" role="group" aria-label="Decorations on show"></div>
+</div></div>
+
 <div id="turn" hidden><div class="card">
   <svg width="120" height="92" viewBox="0 0 120 92" fill="none" stroke="#1f3d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="8" width="36" height="64" rx="7" stroke-dasharray="5 8" opacity=".55"/><rect x="42" y="46" width="68" height="38" rx="7" fill="#cfe8b4"/><path d="M58 16c16-4 30 3 36 18M95 22l-1 13-12-4"/></svg>
   <h2>Turn your phone sideways</h2><p>The game plays better that way.</p><button class="go">Play sideways</button><p class="rules">If the screen doesn't turn by itself, tap the button.</p></div></div>
 <div id="toast" role="status" hidden></div>
 <div id="say" class="sr" aria-live="polite"></div>
 
-<script src="art.js?v=1.3"></script>
-<script src="backyard.js?v=1.3"></script>
-<script src="prizes.js?v=1.3"></script>
-<script src="livingroom.js?v=1.3"></script>
-<script src="game.js?v=1.3"></script>
+<script src="art.js?v=1.7"></script>
+<script src="backyard.js?v=1.7"></script>
+<script src="prizes.js?v=1.7"></script>
+<script src="shelf.js?v=1.7"></script>
+<script src="livingroom.js?v=1.7"></script>
+<script src="construction.js?v=1.7"></script>
+<script src="store.js?v=1.7"></script>
+<script src="game.js?v=1.7"></script>
 </body>
 </html>

@@ -428,15 +428,15 @@ const SCENES = {};
       for (let i = 0; i < Math.round(9 * amount * W * H / 1.3e6) + 1; i++) { const y = f + (H - f) * r.range(.1, .95), s = this.size(y, W, H), rx = r.range(70, 125) * s; out.push({ x: r.range(.05, .95) * W, y, rx, ry: rx * .24, lobes: [0, 1, 2].map(() => [r.range(-.55, .55), r.range(-.4, .4), r.range(.5, .8)]) }); }
       return out;
     },
-    paintPuddle(c, p) {
+    paintPuddle(c, p, rim = 'rgba(40,80,40,.5)', water = '#7fa9bd', shine = '#a9ccd9') {
       const blob = (grow, dy) => { c.beginPath(); for (const [dx, oy, k] of [[0, 0, .85], ...p.lobes]) { c.moveTo(p.x + dx * p.rx + p.rx * k * grow, p.y); c.ellipse(p.x + dx * p.rx, p.y + oy * p.ry + dy, p.rx * k * grow, p.ry * k * grow, 0, 0, TAU); } };
-      blob(1.1, 0); c.fillStyle = 'rgba(40,80,40,.5)'; c.fill('nonzero');
-      blob(1, 2); c.fillStyle = '#7fa9bd'; c.fill('nonzero');
-      c.save(); blob(1, 2); c.clip(); oval(c, p.x - p.rx * .2, p.y - p.ry * .35, p.rx, p.ry * .6, '#a9ccd9'); oval(c, p.x - p.rx * .35, p.y - p.ry * .3, p.rx * .35, p.ry * .14, '#e3f3f7'); c.restore();
+      blob(1.1, 0); c.fillStyle = rim; c.fill('nonzero');
+      blob(1, 2); c.fillStyle = water; c.fill('nonzero');
+      c.save(); blob(1, 2); c.clip(); oval(c, p.x - p.rx * .2, p.y - p.ry * .35, p.rx, p.ry * .6, shine); oval(c, p.x - p.rx * .35, p.y - p.ry * .3, p.rx * .35, p.ry * .14, '#e3f3f7'); c.restore();
     },
-    paintDrifts(c, r, W, H, depth) { // after the ground has been whitened
-      const f = this.fenceBase(W, H);
-      c.beginPath(); c.moveTo(-10, f - 150); for (let x = -10; x < W + 40; x += 34) c.quadraticCurveTo(x + 17, f - 168 - r.range(8, 16), x + 34, f - 156); c.lineTo(W + 40, f - 148); for (let x = W + 40; x > -40; x -= 34) c.quadraticCurveTo(x - 17, f - 148 + r.range(4, 14), x - 34, f - 152); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = '#b9c9da'; c.lineWidth = 2; c.stroke();
+    paintDrifts(c, r, W, H, depth, tall = 150) { // after the ground has been whitened
+      const f = this.fenceBase(W, H), u = f - tall;
+      c.beginPath(); c.moveTo(-10, u); for (let x = -10; x < W + 40; x += 34) c.quadraticCurveTo(x + 17, u - 18 - r.range(8, 16), x + 34, u - 6); c.lineTo(W + 40, u + 2); for (let x = W + 40; x > -40; x -= 34) c.quadraticCurveTo(x - 17, u + 2 + r.range(4, 14), x - 34, u - 2); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = '#b9c9da'; c.lineWidth = 2; c.stroke();
       c.fillStyle = `rgba(255,255,255,${depth ? .9 : .62})`; c.fillRect(0, f - 20, W, H - f + 20);
       for (let i = 0; i < (depth ? 38 : 26); i++) { const y = f + 12 + (H - f) * r(), s = this.size(y, W, H), w = r.range(90, 230) * s, x = r() * W; oval(c, x, y + 5, w, 13 * s, '#cfd8e2'); oval(c, x - 4, y, w * 1.02, 13 * s, '#ffffff'); }
     },

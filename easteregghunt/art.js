@@ -153,6 +153,13 @@ const CAMO = {
   stone(c, r, a, b) { oval(c, 12, 12, 20, 26, b); oval(c, -8, -18, 10, 6, a, 0, -.3); for (let i = 0; i < 9; i++) oval(c, r.range(-20, 20), r.range(-24, 24), 2.6, 1.8, '#7fa35a'); },
   rings(c, r, a, b) { oval(c, 0, 0, 18, 24, a); for (let k = 15; k > 2; k -= 5) { c.beginPath(); c.ellipse(0, 0, k, k * 1.3, 0, 0, TAU); c.strokeStyle = b; c.lineWidth = 2; c.stroke(); } },
   wedges(c, r, a, b) { for (let i = 0; i < 6; i += 2) { c.fillStyle = [a, b, '#ffd23f'][i / 2]; c.beginPath(); c.moveTo(-3, -6); c.arc(-3, -6, 60, i * TAU / 6, (i + 1) * TAU / 6); c.fill(); } },
+  bricks(c, r, a, b) { for (let y = -30, j = 0; y < 30; y += 12, j++) { strokeLine(c, [[-26, y], [26, y]], a, 2.4); for (let x = -30 + (j % 2) * 11; x < 26; x += 22) strokeLine(c, [[x, y], [x, y + 12]], a, 2.4); } c.fillStyle = b; c.globalAlpha = .35; c.fillRect(-4, -18, 18, 12); c.fillRect(-20, 6, 18, 12); c.globalAlpha = 1; },
+  mesh(c, r, a, b) { for (let i = -60; i < 60; i += 11) { strokeLine(c, [[i, -32], [i + 64, 32]], a, 2); strokeLine(c, [[i, 32], [i + 64, -32]], b, 2); } },
+  weave(c, r, a, b) { for (let y = -32, j = 0; y < 32; y += 8, j++) for (let x = -30 + j % 2 * 9; x < 30; x += 18) { c.fillStyle = j % 2 ? a : b; c.fillRect(x, y, 10, 8); } },
+  ribbon(c, r, a) { for (let i = 0; i < 20; i++) oval(c, -20 + i % 5 * 10, -24 + (i / 5 | 0) * 15, 2.4, 2.4, '#fffdf2'); c.fillStyle = a; c.fillRect(-5, -32, 10, 64); c.fillRect(-26, -4, 52, 9); },
+  stars(c, r, a, b) { for (let i = 0; i < 9; i++) { const x = r.range(-20, 20), y = -26 + i * 6.5, s = r.range(5, 8); c.fillStyle = i % 2 ? a : b; c.beginPath(); poly(c, Array.from({ length: 10 }, (_, k) => { const t = k / 10 * TAU, q = k % 2 ? s * .5 : s; return [x + Math.cos(t) * q, y + Math.sin(t) * q]; })); c.fill(); } },
+  gumballs(c, r, a, b) { for (let y = -30, j = 0; y < 32; y += 9, j++) for (let x = -26 + j % 2 * 5; x < 28; x += 11) oval(c, x, y, 5.4, 5.4, r.pick([a, b, '#b678e0', '#3fae8c', '#f26d9b']), 1.1); },
+  hazard(c, r, a) { c.fillStyle = a; for (let x = -70; x < 40; x += 26) { c.beginPath(); poly(c, [[x, 32], [x + 50, -32], [x + 63, -32], [x + 13, 32]]); c.fill(); } },
   blanket(c, r, a) { for (let x = -24; x < 30; x += 12) strokeLine(c, [[x + 3, -34], [x - 6, 34]], a, 4.5); },
 };
 const matchLook = (r, [base, a, b, pattern]) => ({ base, a, b, pattern, seed: r.seed(), turn: 0, dull: true });
