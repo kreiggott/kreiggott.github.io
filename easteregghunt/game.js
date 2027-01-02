@@ -14,6 +14,30 @@
   const EGG_LEVELS = [['Easiest', 0], ['Easy', 2.5], ['Medium', 5], ['Hard', 7.5], ['Hardest', 10]]; // the choices in Freeplay
   // Egg sizes, largest first. Every level mixes about three of them: the larger ones when it is easy, the smaller ones when it is hard.
   const SIZES = [1.4, 1.2, 1, .84, .7];
+  // ---------- Phones play sideways ----------
+  // Android can lock the screen sideways once the game is full screen. iPhones allow neither on a web page. So on any phone
+  // held upright, the whole page is drawn turned a quarter, which also works when the phone's own rotation is switched off.
+  const phone = () => matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
+  let side = false; // the page is drawn turned
+  const wide = () => side ? innerHeight : innerWidth, tall = () => side ? innerWidth : innerHeight; // use these, never innerWidth and innerHeight
+  const onPage = (x, y) => side ? { x: y, y: innerWidth - x } : { x, y }; // from a place on the screen to a place on the page
+  const sizeRules = [...document.querySelectorAll('style')].flatMap(s => [...s.sheet.cssRules]).filter(r => r.media && /(width|height)/.test(r.media.mediaText)).map(r => ({ r, text: r.media.mediaText }));
+  function turnPage() {
+    side = phone() && innerHeight > innerWidth;
+    const root = document.documentElement; root.classList.toggle('side', side);
+    root.style.setProperty('--vw', wide() / 100 + 'px'); root.style.setProperty('--vh', tall() / 100 + 'px');
+    // The browser checks size rules against the upright screen, so for a turned page they are worked out here.
+    for (const { r, text } of sizeRules) {
+      const fits = [...text.matchAll(/(min|max)-(width|height):\s*([\d.]+)px/g)].every(([, m, d, n]) => { const v = d === 'width' ? wide() : tall(); return m === 'min' ? v >= +n : v <= +n; });
+      const want = side ? fits ? 'all' : 'not all' : text; if (r.media.mediaText !== want) r.media.mediaText = want;
+    }
+    if (!side) $('turn').hidden = true;
+  }
+  async function lockSideways() { // only works from a tap, and not on iPhones
+    if (!phone() || !document.fullscreenEnabled || !(screen.orientation && screen.orientation.lock)) return;
+    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* the page stays drawn sideways */ }
+  }
+
   const lerp = (a, b, t) => a + (b - a) * t;
 
   // After this many normal levels comes one bonus level. Each place has its own list, played in order,
@@ -94,7 +118,7 @@
 
   // ---------- Building a yard ----------
   function newSize() {
-    const shapeOf = Math.min(2.2, Math.max(.46, innerWidth / innerHeight));
+    const shapeOf = Math.min(2.2, Math.max(.46, wide() / tall()));
     const area = shapeOf > 1.1 ? 1.55e6 : shapeOf > .8 ? 1.3e6 : 1.05e6;
     return [Math.round(Math.sqrt(area * shapeOf)), Math.round(Math.sqrt(area / shapeOf))];
   }
@@ -214,7 +238,7 @@
   const fresh = () => ({ h: 0, step: -1, place });
   function buildYard(seed, W, H, spec = fresh(), topEdge = hudEdge(W, H)) {
     scene = SCENES[spec.place];
-    if (!spec.least) spec = { ...spec, least: Math.min(innerWidth / W, innerHeight / H) < .7 ? SIZES[3] : SIZES[4] }; // no tiny eggs on a small screen
+    if (!spec.least) spec = { ...spec, least: Math.min(wide() / W, tall() / H) < .7 ? SIZES[3] : SIZES[4] }; // no tiny eggs on a small screen
     const wx = levelFor(spec), weather = wx.base;
     let best = null;
     for (let t = 0; t < 4; t++) {
@@ -229,13 +253,13 @@
     return best;
   }
 
-  const hudEdge = (W, H) => (innerWidth <= 700 ? 132 : 76) * Math.sqrt(W * H / (innerWidth * innerHeight)); // keep eggs clear of the buttons
+  const hudEdge = (W, H) => (wide() <= 700 ? 132 : 76) * Math.sqrt(W * H / (wide() * tall())); // keep eggs clear of the buttons
 
   // ---------- Drawing ----------
   function fit() {
     const { W, H } = yard, dpr = Math.min(2, devicePixelRatio || 1);
-    const scale = Math.min(innerWidth / W, innerHeight / H) * 1.002;
-    view = { scale, k: scale * dpr, x: (innerWidth - W * scale) / 2, y: (innerHeight - H * scale) / 2 };
+    const scale = Math.min(wide() / W, tall() / H) * 1.002;
+    view = { scale, k: scale * dpr, x: (wide() - W * scale) / 2, y: (tall() - H * scale) / 2 };
     for (const cv of [cSky, cYard, cFx]) {
       cv.width = Math.round(W * view.k); cv.height = Math.round(H * view.k);
       cv.style.cssText = `left:${view.x}px;top:${view.y}px;width:${W * scale}px;height:${H * scale}px`;
@@ -546,16 +570,16 @@
   const clock = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
   function showHud() {
     $('num').textContent = rule().counter ? `${foundCount()}/${yard.eggs.length}` : ''; $('num').hidden = !rule().counter; $('count').classList.toggle('bare', !rule().counter);
-    $('pts').textContent = game.points;
+    $('pts').textContent = game.points; $('points').hidden = !!game.free;
     $('time').hidden = !rule().timed; $('clock').textContent = clock(game.time); $('time').classList.toggle('low', game.time <= 15);
-    $('price').textContent = game.hints > 0 ? `${game.hints} free` : plural(RULES.hintCost, 'point'); $('hint').style.opacity = canHint() ? 1 : .6;
+    $('price').textContent = game.free ? '' : game.hints > 0 ? `${game.hints} free` : plural(RULES.hintCost, 'point'); $('hint').style.opacity = canHint() ? 1 : .6;
     $('finish').hidden = rule().counter; $('flash').hidden = !yard.wx.lightning;
   }
-  const canHint = () => game.hints > 0 || game.points >= RULES.hintCost;
+  const canHint = () => game.free || game.hints > 0 || game.points >= RULES.hintCost;
   function bump(id) { const el = $(id); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   let toastTimer;
   function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600); }
-  function addPoints(n) { const was = game.points; game.points = Math.max(0, was + n); return game.points - was; } // never below zero
+  function addPoints(n) { if (game.free) return 0; const was = game.points; game.points = Math.max(0, was + n); return game.points - was; } // never below zero
 
   let tickWas = 0, saveWait = 0;
   function tick(dt) {
@@ -571,8 +595,7 @@
   function tap(ev) {
     if (!playing || paused) return;
     if (yard.wx.torch && dragged) { dragged = false; return; } // the end of a drag is not a tap
-    const box = cFx.getBoundingClientRect(), unit = yard.W / box.width, now = performance.now();
-    const x = (ev.clientX - box.left) * unit, y = (ev.clientY - box.top) * unit;
+    const unit = 1 / view.scale, now = performance.now(), at = onPage(ev.clientX, ev.clientY), x = (at.x - view.x) * unit, y = (at.y - view.y) * unit;
     let hit = null, near = (ev.pointerType === 'mouse' ? 7 : 16) * unit;
     for (const e of yard.eggs) if (!e.found) {
       for (const [sx, sy] of e.seen) { const d = Math.hypot(sx - x, sy - y); if (d < near) { near = d; hit = e; } }
@@ -601,8 +624,7 @@
     const n = foundCount(), won = rule().counter && n === yard.eggs.length;
     beep([523, 659, 784, 1047].map(f => f * (1 + n * .02)), .06);
     burst(egg.x, egg.y, [egg.look.base, egg.look.a, '#fffef8', '#ffd23f']);
-    const box = cFx.getBoundingClientRect(), goal = $('count').getBoundingClientRect(), unit = yard.W / box.width;
-    const gx = (goal.left + 27 - box.left) * unit, gy = (goal.top + 24 - box.top) * unit;
+    const count = $('count'), hud = $('hud'), gx = (hud.offsetLeft + count.offsetLeft + 27 - view.x) / view.scale, gy = (hud.offsetTop + count.offsetTop + 24 - view.y) / view.scale;
     addFx(calm ? .3 : .85, (c, t) => {
       if (calm) return putEgg(c, egg, egg.x, egg.y, 1, egg.tilt, 1 - t);
       const pop = Math.min(1, t / .35), fly = Math.max(0, (t - .4) / .6), e = fly * fly * (3 - 2 * fly);
@@ -619,7 +641,7 @@
     if (!playing || paused || effects.some(f => f.hint)) return;
     if (!left.length) return toast('No eggs left to hint at. Press "I\'m done".');
     if (!canHint()) return toast(`You need ${plural(RULES.hintCost, 'point')} for a hint. Win a level or pick the prize egg.`);
-    if (game.hints > 0) game.hints--; else { addPoints(-RULES.hintCost); bump('points'); }
+    if (game.free) { /* hints cost nothing in Freeplay */ } else if (game.hints > 0) game.hints--; else { addPoints(-RULES.hintCost); bump('points'); }
     game.hinted++; showHud(); save();
     const e = left[Math.floor(Math.random() * left.length)], a = Math.random() * TAU, size = 120, x = e.x + Math.cos(a) * 55, y = e.y + Math.sin(a) * 55;
     beep([660, 880], .1, 'sine', .1);
@@ -657,6 +679,8 @@
     effects = []; $('missed').hidden = true; drawYard();
     const total = yard.eggs.length, n = foundCount(), { looks } = choices();
     $('doneTitle').textContent = game.won ? `You found all ${total}!` : `You found ${n} of ${total}`;
+    $('choice').hidden = $('pick').hidden = !!game.free; // no points and no prize egg in Freeplay
+    if (game.free) { $('doneText').textContent = `Time: ${clock(game.used)}.`; drawBasket(); $('done').hidden = false; $('done').scrollTop = 0; return showNext(); }
     $('doneText').textContent = game.won ? `${yard.wx.bonus ? 'Bonus level! ' : ''}+${plural(game.gain, 'point')}. You have ${game.points}.` : `No point for this level. You have ${game.points}.`;
     $('pick').textContent = 'Pick one egg. One is plastic with a prize inside. The other is a real egg.';
     drawBasket(); eggButtons.forEach((b, i) => { b.disabled = false; b.className = ''; drawChoice(b.firstChild, looks[i], null, 0); });
@@ -672,17 +696,20 @@
     const { good, prize, looks } = choices(), mine = game.picked, right = mine === good, t0 = performance.now();
     eggButtons.forEach((b, i) => { b.disabled = true; b.className = i === mine ? '' : 'other'; });
     $('pick').textContent = right ? `You got ${prize.name}! +${RULES.guess} point. You have ${game.points}.` : `An egg sandwich. The other egg had ${prize.name}.`;
+    showNext();
+    (function grow() {
+      const t = performance.now() - t0, at = i => now ? 1 : Math.min(1, Math.max(0, (t - (i === mine ? 0 : 450)) / 380)), ease = u => 1 - (1 - u) ** 3;
+      eggButtons.forEach((b, i) => drawChoice(b.firstChild, looks[i], i === good ? prize : null, ease(at(i))));
+      if (at(1 - mine) < 1 && !$('done').hidden) requestAnimationFrame(grow);
+    })();
+  }
+  function showNext() {
     const level = game.level + 1, lv = levelFor(specOf(level, game.nextH)), d = game.nextH - game.h, wait = BONUS_AFTER + 1 - level % (BONUS_AFTER + 1);
     $('forecast').textContent = game.free ? `Next: ${game.step < 0 ? 'another normal level' : `${lv.name} again`}, with new hiding places.`
       : game.easy ? 'Next level: just as easy.'
       : lv.bonus ? `Next is a bonus level: ${lv.name}! Win it for ${plural(RULES.bonusWin, 'point')}.`
       : `Next level: ${d > 0 ? 'a bit harder' : d < 0 ? 'a bit easier' : 'about as hard'}. Bonus level in ${plural(wait, 'level')}.`;
     $('flash2').hidden = !lv.lightning; $('leave').textContent = game.free ? 'Choose another level' : 'Main menu'; $('after').hidden = false; $('next').focus({ preventScroll: true });
-    (function grow() {
-      const t = performance.now() - t0, at = i => now ? 1 : Math.min(1, Math.max(0, (t - (i === mine ? 0 : 450)) / 380)), ease = u => 1 - (1 - u) ** 3;
-      eggButtons.forEach((b, i) => drawChoice(b.firstChild, looks[i], i === good ? prize : null, ease(at(i))));
-      if (at(1 - mine) < 1 && !$('done').hidden) requestAnimationFrame(grow);
-    })();
   }
   function drawBasket() {
     const c = $('basket').getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 600, 400); c.translate(300, 380); c.scale(1.5, 1.5);
@@ -731,13 +758,13 @@
     try {
       game = JSON.parse(JSON.stringify(old.game)); game.timer = prefs.timer; game.hide = prefs.hide;
       const eased = prefs.easy && !game.easy; game.easy = prefs.easy; if (eased) game.h = game.nextH = 0;
-      const stale = (old.layout || 1) !== LAYOUT;
+      const stale = (old.layout || 1) !== LAYOUT || (phone() && old.size[0] < old.size[1]); // an upright yard from before phones played sideways
       if (pickedUp(old) || (stale && game.phase === 'result')) { game.level++; game.h = game.nextH; return nextYard(); }
       if (eased && game.phase === 'hunt' && (old.spec.h > 0 || old.spec.step >= 0) || stale) return nextYard(); // swap the hard level for an easy one
       start(old.seed, old.spec, old.size, old.topEdge);
       if (yard.eggs.length !== old.found.length) return nextYard();
       yard.eggs.forEach((e, i) => { e.found = old.found[i]; });
-      if (game.phase === 'hunt' && !foundCount() && (innerWidth > innerHeight) !== (yard.W > yard.H)) start(old.seed, old.spec); // the screen was turned
+      if (game.phase === 'hunt' && !foundCount() && (wide() > tall()) !== (yard.W > yard.H)) start(old.seed, old.spec); // the screen was turned
       fit(); effects = [];
       if (game.phase !== 'hunt') { show(); return showResult(); }
       if (rule().counter && foundCount() === yard.eggs.length) { show(); return endHunt('all'); }
@@ -759,7 +786,7 @@
     $('go').firstChild.textContent = old ? 'Continue' : 'Start'; $('where').textContent = old ? `Level ${level}, ${plural(old.game.points, 'point')}` : ''; $('where').hidden = !old;
     $('again').hidden = !old; $('again').textContent = sure ? `Yes, erase level ${level} and start over` : 'Start over'; $('again').classList.toggle('sure', sure);
     $('eggs').replaceChildren(...EGG_LEVELS.map(([name], i) => { const b = button(name, () => { beep([660], 0); setPref('eggs', i); $('eggs').children[i].focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', i === prefs.eggs); return b; }));
-    $('levels').replaceChildren(...[{ name: 'normal level' }, ...BONUS[place]].map((w, i) => { const b = button(upper(w.name), () => { beep([523, 784], .09); newGame({ free: true, easy: false, step: i - 1, h: EGG_LEVELS[prefs.eggs][1] }); }); b.dataset.test = i - 1; return b; }));
+    $('levels').replaceChildren(...[{ name: 'normal level' }, ...BONUS[place]].map((w, i) => { const b = button(upper(w.name), () => { beep([523, 784], .09); lockSideways(); newGame({ free: true, easy: false, step: i - 1, h: EGG_LEVELS[prefs.eggs][1] }); }); b.dataset.test = i - 1; return b; }));
   }
   function openTitle(free) {
     playing = paused = false; game = null; sure = false; $('toast').hidden = true; start(freshSeed()); fit();
@@ -768,8 +795,9 @@
   const leave = () => { const free = game.free; save(); openTitle(free); };
   for (const b of $('places').children) b.addEventListener('click', () => { if (b.dataset.place === place) return; place = b.dataset.place; sure = false; beep([660], 0); setPref('place', place); start(freshSeed()); fit(); });
   for (const c of options) c.addEventListener('change', () => setPref(c.dataset.option, c.checked));
-  $('go').addEventListener('click', () => { beep([523, 784], .09); resume(); });
-  $('again').addEventListener('click', () => { if (!sure) { sure = true; return paintTitle(); } sure = false; delete games[place]; write(SAVE, games); beep([523, 784], .09); newGame(); });
+  $('go').addEventListener('click', () => { beep([523, 784], .09); lockSideways(); resume(); });
+  $('turn').addEventListener('click', () => { $('turn').hidden = true; lockSideways(); });
+  $('again').addEventListener('click', () => { if (!sure) { sure = true; return paintTitle(); } sure = false; delete games[place]; write(SAVE, games); beep([523, 784], .09); lockSideways(); newGame(); });
   $('toFree').addEventListener('click', () => { sure = false; $('main').hidden = true; $('free').hidden = false; paintTitle(); $('title').scrollTop = 0; });
   $('toMain').addEventListener('click', () => { $('main').hidden = false; $('free').hidden = true; $('title').scrollTop = 0; });
   $('leave').addEventListener('click', leave);
@@ -780,11 +808,11 @@
     if (!e.isPrimary || !yard.wx.torch || paused) return;
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) dragged = true;
     const touch = e.pointerType === 'touch'; if (touch && !dragged) return;
-    const b = cFx.getBoundingClientRect(); aimTorch((e.clientX - b.left) / view.scale, (e.clientY - b.top - (touch ? 46 : 0)) / view.scale); // on a phone, the light sits just above the finger
+    const at = onPage(e.clientX, e.clientY); aimTorch((at.x - view.x) / view.scale, (at.y - view.y - (touch ? 46 : 0)) / view.scale); // on a phone, the light sits just above the finger
   });
   for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => { if (e.isPrimary) press = null; });
   eggButtons.forEach((b, i) => b.addEventListener('click', () => pickEgg(i)));
-  $('next').addEventListener('click', () => { game.level++; game.h = game.nextH; nextYard(); });
+  $('next').addEventListener('click', () => { lockSideways(); game.level++; game.h = game.nextH; nextYard(); });
   $('missedGo').addEventListener('click', showResult);
   $('finish').addEventListener('click', () => { if (playing && !paused) endHunt('done'); });
   $('menu').addEventListener('click', () => pause(true));
@@ -799,16 +827,18 @@
   paintMute();
   let waiting;
   addEventListener('resize', () => {
-    clearTimeout(waiting);
+    turnPage(); clearTimeout(waiting);
     waiting = setTimeout(() => {
       // Before anything is found, a turned screen gets a yard made to fit it.
-      const turned = (innerWidth > innerHeight) !== (yard.W > yard.H);
-      if (turned && !foundCount() && (!game || game.phase === 'hunt')) start(yard.seed, yard.spec);
+      const turned = (wide() > tall()) !== (yard.W > yard.H);
+      const loose = phone() && Math.abs(newSize()[0] / yard.W - 1) > .03; // going full screen changes the shape a little
+      if ((turned || loose) && !foundCount() && (!game || game.phase === 'hunt')) start(yard.seed, yard.spec);
       fit(); if (playing) { showHud(); save(); }
     }, 150);
   });
 
   games = read(SAVE) || {}; prefs = { ...prefs, ...read(PREFS) }; if (!SCENES[prefs.place]) prefs.place = 'backyard'; if (!EGG_LEVELS[prefs.eggs]) prefs.eggs = 2; place = prefs.place;
+  turnPage(); $('turn').hidden = !side;
   openTitle(false);
   { const asked = /^#yard-(\d+)$/.exec(location.hash); if (asked) { start(+asked[1]); fit(); } }
   requestAnimationFrame(t => { last = t; frame(t); });

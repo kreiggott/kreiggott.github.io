@@ -9,10 +9,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--ink:#1f3d2b;--paper:#fffef8;--pink:#d9336e;--pinkdk:#9c1f4c;--soft:#e9f3dd}
+:root{--vw:1vw;--vh:1vh;color-scheme:light;--ink:#1f3d2b;--paper:#fffef8;--pink:#d9336e;--pinkdk:#9c1f4c;--soft:#e9f3dd}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:#3c7a34;color:var(--ink);font:600 17px/1.35 Grandstander,"Trebuchet MS",sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+/* a phone held upright: the page is drawn turned a quarter, so it reads right with the phone on its side */
+.side,.side body{overflow:hidden}
+.side body{position:fixed;left:0;top:0;width:calc(var(--vw)*100);height:calc(var(--vh)*100);transform:rotate(90deg) translateY(-100%);transform-origin:0 0}
+#turn{position:fixed;inset:0;background:rgba(20,55,35,.85);cursor:pointer}
+#turn .card{position:absolute;left:50%;top:50%;width:min(340px,calc(var(--vh)*100 - 32px));transform:translate(-50%,-50%) rotate(-90deg);text-align:center;padding:24px 22px} /* this one reads upright */
+#turn svg{margin:0 auto 14px;transform:scaleX(-1)} /* counterclockwise, the way the page is turned */
+#turn .go{width:100%;margin-bottom:12px}
 #stage{position:fixed;inset:0}
 #stage>*{position:absolute;display:block}
 #shade{opacity:0;pointer-events:none}
@@ -40,11 +47,11 @@ svg{display:block}
 .flash i::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}
 .flash[aria-checked=true] i{background:#2f8f4e}.flash[aria-checked=true] i::after{left:21px}
 #finish{background:var(--pink)!important;color:#fff}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 20px 8px;border-radius:24px;width:max-content;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
-#missed{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;background:var(--paper);border-radius:30px;padding:10px 12px 10px 24px;box-shadow:0 5px 0 rgba(20,50,30,.4);width:max-content;max-width:calc(100vw - 24px)}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(10px,3vh,30px);padding:16px;text-align:center;overflow:auto}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 20px 8px;border-radius:24px;width:max-content;max-width:calc(calc(var(--vw)*100) - 32px);text-align:center;pointer-events:none}
+#missed{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;background:var(--paper);border-radius:30px;padding:10px 12px 10px 24px;box-shadow:0 5px 0 rgba(20,50,30,.4);width:max-content;max-width:calc(calc(var(--vw)*100) - 24px)}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(10px,calc(var(--vh)*3),30px);padding:16px;text-align:center;overflow:auto}
 [hidden]{display:none!important}
-h1{margin:0;font-weight:800;font-size:clamp(54px,min(14vw,13vh),122px);line-height:.86;color:var(--paper);-webkit-text-stroke:clamp(9px,1.7vw,18px) var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}
+h1{margin:0;font-weight:800;font-size:clamp(54px,min(calc(var(--vw)*14),calc(var(--vh)*13)),122px);line-height:.86;color:var(--paper);-webkit-text-stroke:clamp(9px,calc(var(--vw)*1.7),18px) var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}
 .card{background:var(--paper);border-radius:28px;padding:20px 22px 22px;width:100%;max-width:430px;box-shadow:0 6px 0 rgba(20,50,30,.4)}
 .card p{margin:0 0 12px}
 .card h2{margin:0 0 4px;font-size:32px;line-height:1.05;font-weight:800}
@@ -84,7 +91,7 @@ h1{margin:0;font-weight:800;font-size:clamp(54px,min(14vw,13vh),122px);line-heig
 #choice button:enabled:hover{background:#dcebcb}
 #choice button:disabled{cursor:default;color:inherit}
 #choice .other{opacity:.5}
-#choice canvas{display:block;width:min(150px,36vw);height:auto;aspect-ratio:1}
+#choice canvas{display:block;width:min(150px,calc(var(--vw)*36));height:auto;aspect-ratio:1}
 #pause .card>button{display:block;width:100%;margin-top:10px}
 #done,#pause{background:rgba(20,55,35,.35)}
 #pause{background:rgba(20,55,35,.6);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)} /* no studying the yard while the clock is stopped */
@@ -94,14 +101,14 @@ h1{margin:0;font-weight:800;font-size:clamp(54px,min(14vw,13vh),122px);line-heig
 @media(max-width:700px){#gap2{flex-basis:100%!important;height:0!important}}
 @media(min-width:701px){#gap2{display:none}}
 @media(max-width:420px){.stat{padding-right:13px;font-size:20px}.bare{padding:0 8px}}
-@media(max-height:860px){#title{gap:8px}#title h1{font-size:min(50px,13vw)}}
+@media(max-height:860px){#title{gap:8px}#title h1{font-size:min(50px,calc(var(--vw)*13))}}
 @media(min-width:500px) and (max-height:860px){#levels{grid-template-columns:repeat(3,1fr);font-size:14px}#free{gap:6px}#free .check{min-height:48px}}
 @media(max-width:420px){#eggs button{font-size:13px}}
 @media(max-height:780px){#basket{width:140px}}
 @media(max-height:560px){
  .card{padding:12px 20px 14px}.card p{margin-bottom:8px}#basket{display:none}.card h2{font-size:27px}#choice canvas{width:104px}
  #places{margin-bottom:6px;padding:3px}#places button{min-height:36px;font-size:16px}
- #title{flex-direction:row;gap:24px}h1{font-size:min(74px,10vw)}#title .card{max-width:470px}
+ #title{flex-direction:row;gap:24px}h1{font-size:min(74px,calc(var(--vw)*10))}#title .card{max-width:470px}
  #main{grid-template-columns:repeat(3,1fr)!important}#main,#free{gap:6px;grid-template-columns:1fr 1fr}#again{grid-column:span 1}#toFree{grid-column:span 2}#again[hidden]+#toFree,#toMain,#go,#free h2,#free .label,#eggs,#levels,.rules{grid-column:1/-1}#free h2,#eggsLabel{display:none}
  .check{min-height:44px;padding:5px 12px 3px;gap:10px;font-size:12px;line-height:1.15}.check b{font-size:17px}.check input{width:26px;height:26px}#go{min-height:46px;font-size:21px;margin:1px 0 5px}#go small{font-size:13px}.rules{font-size:13px;line-height:1.25}#title .plain{min-height:40px}
  #levels{grid-template-columns:repeat(5,1fr);gap:5px;font-size:12px}#levels button,#eggs button{min-height:40px}#title{padding:8px 16px}
@@ -137,10 +144,11 @@ h1{margin:0;font-weight:800;font-size:clamp(54px,min(14vw,13vh),122px);line-heig
       <button id="again" class="plain" hidden>Start over</button>
       <button id="toFree" class="plain">Freeplay</button>
       <p class="rules">Win a level or pick the prize egg: +1 point. Tap where there's no egg: −1. After 2 free hints, each costs 1 point. <span id="bonusRule">Levels slowly get harder, and every fifth one is a wild bonus that pays 2 points.</span></p>
-      <p class="ver">v1.1</p>
+      <p class="ver">v1.2</p>
     </div>
     <div id="free" hidden>
       <h2>Freeplay</h2>
+      <p class="rules" id="freeRule" style="margin:0">Just for fun: no points, and hints are free.</p>
       <div class="label" id="eggsLabel">How hard the eggs are to spot</div>
       <div id="eggs" role="group" aria-labelledby="eggsLabel"></div>
       <label class="check"><input type="checkbox" data-option="timer"><span><b>Timer</b> Beat the clock on every level.</span></label>
@@ -166,13 +174,16 @@ h1{margin:0;font-weight:800;font-size:clamp(54px,min(14vw,13vh),122px);line-heig
     <div id="after" hidden><p id="forecast" class="rules"></p><button id="flash2" class="plain flash"></button><button id="next" class="go">Next level</button><button id="leave" class="plain">Main menu</button></div>
   </div>
 </div>
+<div id="turn" hidden><div class="card">
+  <svg width="120" height="92" viewBox="0 0 120 92" fill="none" stroke="#1f3d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="8" width="36" height="64" rx="7" stroke-dasharray="5 8" opacity=".55"/><rect x="42" y="46" width="68" height="38" rx="7" fill="#cfe8b4"/><path d="M58 16c16-4 30 3 36 18M95 22l-1 13-12-4"/></svg>
+  <h2>Turn your phone sideways</h2><p>The game plays better that way.</p><button class="go">Play sideways</button><p class="rules">If the screen doesn't turn by itself, tap the button.</p></div></div>
 <div id="toast" role="status" hidden></div>
 <div id="say" class="sr" aria-live="polite"></div>
 
-<script src="art.js?v=1.1"></script>
-<script src="backyard.js?v=1.1"></script>
-<script src="prizes.js?v=1.1"></script>
-<script src="livingroom.js?v=1.1"></script>
-<script src="game.js?v=1.1"></script>
+<script src="art.js?v=1.2"></script>
+<script src="backyard.js?v=1.2"></script>
+<script src="prizes.js?v=1.2"></script>
+<script src="livingroom.js?v=1.2"></script>
+<script src="game.js?v=1.2"></script>
 </body>
 </html>
