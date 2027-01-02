@@ -19,7 +19,9 @@
   // held upright, the whole page is drawn turned a quarter, which also works when the phone's own rotation is switched off.
   const phone = () => matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
   let side = false; // the page is drawn turned
-  const wide = () => side ? innerHeight : innerWidth, tall = () => side ? innerWidth : innerHeight; // use these, never innerWidth and innerHeight
+  // Safari can report a height that includes the part under its bars, so the part that really shows counts.
+  const high = () => { const v = window.visualViewport; return v && v.scale < 1.01 ? Math.min(innerHeight, Math.round(v.height)) : innerHeight; };
+  const wide = () => side ? high() : innerWidth, tall = () => side ? innerWidth : high(); // use these, never innerWidth and innerHeight
   const onPage = (x, y) => side ? { x: y, y: innerWidth - x } : { x, y }; // from a place on the screen to a place on the page
   const sizeRules = [...document.querySelectorAll('style')].flatMap(s => [...s.sheet.cssRules]).filter(r => r.media && /(width|height)/.test(r.media.mediaText)).map(r => ({ r, text: r.media.mediaText }));
   function turnPage() {
@@ -33,10 +35,14 @@
     }
     if (!side) $('turn').hidden = true;
   }
-  async function lockSideways() { // only works from a tap, and not on iPhones
-    if (!phone() || !document.fullscreenEnabled || !(screen.orientation && screen.orientation.lock)) return;
-    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* the page stays drawn sideways */ }
+  // Browsers go full screen only from a tap, so any tap does it, also after leaving full screen. iPhones can't, and get a tip instead.
+  const canFill = () => phone() && document.fullscreenEnabled && !matchMedia('(display-mode:fullscreen)').matches;
+  async function fillScreen(e) {
+    if (e.target.closest && e.target.closest('a') || document.fullscreenElement || !canFill()) return;
+    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* the page stays drawn sideways */ }
   }
+  addEventListener('click', fillScreen, true);
+  const needsTip = () => /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode:standalone)').matches;
 
   const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -118,7 +124,7 @@
 
   // ---------- Building a yard ----------
   function newSize() {
-    const shapeOf = Math.min(2.2, Math.max(.46, wide() / tall()));
+    const shapeOf = Math.min(2.7, Math.max(.46, wide() / tall()));
     const area = shapeOf > 1.1 ? 1.55e6 : shapeOf > .8 ? 1.3e6 : 1.05e6;
     return [Math.round(Math.sqrt(area * shapeOf)), Math.round(Math.sqrt(area / shapeOf))];
   }
@@ -786,7 +792,7 @@
     $('go').firstChild.textContent = old ? 'Continue' : 'Start'; $('where').textContent = old ? `Level ${level}, ${plural(old.game.points, 'point')}` : ''; $('where').hidden = !old;
     $('again').hidden = !old; $('again').textContent = sure ? `Yes, erase level ${level} and start over` : 'Start over'; $('again').classList.toggle('sure', sure);
     $('eggs').replaceChildren(...EGG_LEVELS.map(([name], i) => { const b = button(name, () => { beep([660], 0); setPref('eggs', i); $('eggs').children[i].focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', i === prefs.eggs); return b; }));
-    $('levels').replaceChildren(...[{ name: 'normal level' }, ...BONUS[place]].map((w, i) => { const b = button(upper(w.name), () => { beep([523, 784], .09); lockSideways(); newGame({ free: true, easy: false, step: i - 1, h: EGG_LEVELS[prefs.eggs][1] }); }); b.dataset.test = i - 1; return b; }));
+    $('levels').replaceChildren(...[{ name: 'normal level' }, ...BONUS[place]].map((w, i) => { const b = button(upper(w.name), () => { beep([523, 784], .09); newGame({ free: true, easy: false, step: i - 1, h: EGG_LEVELS[prefs.eggs][1] }); }); b.dataset.test = i - 1; return b; }));
   }
   function openTitle(free) {
     playing = paused = false; game = null; sure = false; $('toast').hidden = true; start(freshSeed()); fit();
@@ -795,9 +801,9 @@
   const leave = () => { const free = game.free; save(); openTitle(free); };
   for (const b of $('places').children) b.addEventListener('click', () => { if (b.dataset.place === place) return; place = b.dataset.place; sure = false; beep([660], 0); setPref('place', place); start(freshSeed()); fit(); });
   for (const c of options) c.addEventListener('change', () => setPref(c.dataset.option, c.checked));
-  $('go').addEventListener('click', () => { beep([523, 784], .09); lockSideways(); resume(); });
-  $('turn').addEventListener('click', () => { $('turn').hidden = true; lockSideways(); });
-  $('again').addEventListener('click', () => { if (!sure) { sure = true; return paintTitle(); } sure = false; delete games[place]; write(SAVE, games); beep([523, 784], .09); lockSideways(); newGame(); });
+  $('go').addEventListener('click', () => { beep([523, 784], .09); resume(); });
+  $('turn').addEventListener('click', () => { $('turn').hidden = true; });
+  $('again').addEventListener('click', () => { if (!sure) { sure = true; return paintTitle(); } sure = false; delete games[place]; write(SAVE, games); beep([523, 784], .09); newGame(); });
   $('toFree').addEventListener('click', () => { sure = false; $('main').hidden = true; $('free').hidden = false; paintTitle(); $('title').scrollTop = 0; });
   $('toMain').addEventListener('click', () => { $('main').hidden = false; $('free').hidden = true; $('title').scrollTop = 0; });
   $('leave').addEventListener('click', leave);
@@ -812,13 +818,14 @@
   });
   for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => { if (e.isPrimary) press = null; });
   eggButtons.forEach((b, i) => b.addEventListener('click', () => pickEgg(i)));
-  $('next').addEventListener('click', () => { lockSideways(); game.level++; game.h = game.nextH; nextYard(); });
+  $('next').addEventListener('click', () => { game.level++; game.h = game.nextH; nextYard(); });
   $('missedGo').addEventListener('click', showResult);
   $('finish').addEventListener('click', () => { if (playing && !paused) endHunt('done'); });
   $('menu').addEventListener('click', () => pause(true));
   $('resume').addEventListener('click', () => pause(false));
   $('skip').addEventListener('click', () => endHunt('skip'));
   $('quit').addEventListener('click', leave);
+  for (const a of document.querySelectorAll('a.plain')) a.addEventListener('click', save); // the game is waiting when the player comes back
   addEventListener('keydown', e => { if (e.key === 'Escape' && playing) pause(!paused); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && playing && rule().timed) pause(true); });
   $('hint').addEventListener('click', hint);
@@ -826,19 +833,20 @@
   $('mute').addEventListener('click', () => { soundOn = !soundOn; paintMute(); beep([660]); });
   paintMute();
   let waiting;
-  addEventListener('resize', () => {
+  const resized = () => {
     turnPage(); clearTimeout(waiting);
     waiting = setTimeout(() => {
       // Before anything is found, a turned screen gets a yard made to fit it.
       const turned = (wide() > tall()) !== (yard.W > yard.H);
       const loose = phone() && Math.abs(newSize()[0] / yard.W - 1) > .03; // going full screen changes the shape a little
-      if ((turned || loose) && !foundCount() && (!game || game.phase === 'hunt')) start(yard.seed, yard.spec);
+      if ((turned || (loose && (!game || game.used < 4))) && !foundCount() && (!game || game.phase === 'hunt')) start(yard.seed, yard.spec);
       fit(); if (playing) { showHud(); save(); }
     }, 150);
-  });
+  };
+  addEventListener('resize', resized); if (window.visualViewport) visualViewport.addEventListener('resize', resized);
 
   games = read(SAVE) || {}; prefs = { ...prefs, ...read(PREFS) }; if (!SCENES[prefs.place]) prefs.place = 'backyard'; if (!EGG_LEVELS[prefs.eggs]) prefs.eggs = 2; place = prefs.place;
-  turnPage(); $('turn').hidden = !side;
+  turnPage(); $('turn').hidden = !side; $('tip').hidden = !needsTip(); document.documentElement.classList.toggle('swipe', needsTip());
   openTitle(false);
   { const asked = /^#yard-(\d+)$/.exec(location.hash); if (asked) { start(+asked[1]); fit(); } }
   requestAnimationFrame(t => { last = t; frame(t); });
