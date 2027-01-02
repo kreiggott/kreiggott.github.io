@@ -50,21 +50,49 @@ button:active{transform:translate(4px,4px);box-shadow:none}
 .won p{margin-bottom:16px}
 .won[hidden]{display:none}
 
-.list{margin:44px auto 0;max-width:720px;background:var(--grey);color:#000;box-shadow:12px 12px 0 #000;padding:8px}
-.inner{border:6px double #000;padding:0 18px 20px}
-.list h2{font-weight:400;font-size:30px;line-height:1;width:max-content;margin:-3px auto 14px;padding:0 12px;background:var(--grey);transform:translateY(-10px);margin-bottom:4px}
-.list ul{list-style:none;padding:0}
-.list a{display:grid;grid-template-columns:minmax(8ch,14ch) 1fr;gap:2px 20px;padding:10px 12px;color:#000;text-decoration:none}
-.list a strong{font-weight:400;color:var(--red);text-decoration:underline;text-underline-offset:4px}
-.list a:hover,.list a:focus-visible{background:var(--green);color:var(--white)}
-.list a:hover strong,.list a:focus-visible strong{color:var(--yellow)}
-.empty{max-width:60ch}
-.empty p+p{margin-top:8px}
+/* ---------- THE BUTTONS ----------
+   Each one looks like the thing it opens, so each has its own styles. */
+.pick{max-width:720px;margin:40px auto 0}
+.pick h2{display:flex;align-items:center;gap:16px;margin-bottom:16px;font-weight:400;font-size:32px;line-height:1}
+.pick h2::before,.pick h2::after{content:"";flex:1;border-top:6px double var(--white)}
+.card{display:flex;height:154px;overflow:hidden;border-radius:22px;text-decoration:none;box-shadow:0 8px 20px #0007}
+.card+.card{margin-top:24px}
+.card:focus-visible{outline-width:5px;outline-offset:4px}
+.card .pic{flex:0 0 66%}
+.card .about{flex:1;align-self:center;padding:10px 18px}
+
+/* Easter Egg Hunt. Font: Grandstander by Tyler Finck, SIL Open Font License 1.1 */
+@font-face{font-family:Grandstander;font-weight:600;src:url(buttons/grandstander-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Grandstander;font-weight:800;src:url(buttons/grandstander-800.woff2) format("woff2");font-display:swap}
+.egg{background:#fffef8;color:#1f3d2b;font:600 16px/1.3 Grandstander,"Trebuchet MS",sans-serif}
+.egg .pic{position:relative;container-type:size;background:#6cb743}
+.egg img{display:block;width:100%;height:100%;object-fit:cover;object-position:right bottom}
+.egg strong{position:absolute;left:4cqw;top:10cqh;text-align:center;font-weight:800;font-size:min(39cqh,14.5cqw);line-height:.86;white-space:nowrap;color:#fffef8;-webkit-text-stroke:.19em #1f3d2b;paint-order:stroke fill;transform:rotate(-3deg)}
+
+/* P/T chart */
+.pt{background:#fff;color:#161618;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.pt .pic{display:flex;justify-content:space-between;gap:12px;padding:0 18px 0 20px;overflow:hidden;background:#e9e9e7}
+.pt .pic div{align-self:center}
+.pt strong{display:block;margin-bottom:9px;font-weight:700;font-size:34px;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+.pt .read span{display:block;width:max-content;font-size:15px;line-height:1.2}
+.pt .read i{font-style:normal;font-weight:650;font-size:28px;letter-spacing:-.02em}
+.pt .p{color:#0b62d6} .pt .t{color:#c74300}
+.gauge{flex:0 1 256px;min-width:0;height:256px;margin-top:12px}
+.nums{font-weight:600;text-anchor:middle;dominant-baseline:central}
 @media(max-width:560px){
   body{font-size:22px}
-  .field,.list{box-shadow:7px 7px 0 #000}
+  .field{box-shadow:7px 7px 0 #000}
   canvas{height:clamp(300px,52vh,460px)}
-  .list a{grid-template-columns:1fr}
+  .card{flex-direction:column;height:auto}
+  .card .pic{flex:0 0 150px}
+  .card .about{align-self:auto;padding:9px 16px}
+  .egg{font-size:15px;line-height:1.28}
+  .egg strong{left:3.5cqw}
+  .pt{font-size:14px}
+  .pt .pic{flex-basis:134px;padding:0 14px 0 16px}
+  .pt strong{font-size:29px;margin-bottom:7px}
+  .pt .read i{font-size:24px}
+  .gauge{flex-basis:210px;height:210px;margin-top:10px}
 }
 </style>
 </head>
@@ -86,51 +114,46 @@ button:active{transform:translate(4px,4px);box-shadow:none}
       </div>
     </section>
 
-    <section class="list" aria-labelledby="lh">
-      <div class="inner">
-        <h2 id="lh">Games</h2>
-        <div id="games"></div>
-      </div>
+    <!-- To add a game or tool, put it in its own folder, then add a button here that looks like it. -->
+    <section class="pick" aria-labelledby="lh">
+      <h2 id="lh">Games</h2>
+      <a class="card egg" href="easteregghunt/">
+        <div class="pic">
+          <picture>
+            <source media="(max-width:560px)" srcset="buttons/easteregghunt-phone.webp" width="1440" height="607">
+            <img src="buttons/easteregghunt-wide.webp" width="1560" height="506" alt="">
+          </picture>
+          <strong>Easter<br>Egg Hunt</strong>
+        </div>
+        <div class="about">Find the painted eggs hidden around the backyard and the living room. Watch out for the weather.</div>
+      </a>
     </section>
 
-    <section class="list" aria-labelledby="th">
-      <div class="inner">
-        <h2 id="th">Tools</h2>
-        <div id="tools"></div>
-      </div>
+    <section class="pick" aria-labelledby="th">
+      <h2 id="th">Tools</h2>
+      <a class="card pt" href="ptchart/">
+        <div class="pic">
+          <div>
+            <strong>P/T chart</strong>
+            <div class="read" aria-hidden="true"><span class="p"><i>275.4</i> psig</span><span class="t"><i>90.0</i> °F</span></div>
+          </div>
+          <svg class="gauge" viewBox="-150 -150 300 300" aria-hidden="true">
+            <circle r="148" fill="#161618"/><circle r="139" fill="#8d8d92"/><circle r="135" fill="#fff"/>
+            <g fill="none" stroke="#0b62d6"><path stroke-width="3" d="M-90.5 90.5A128 128 0 1 1 90.5 90.5M-79.2 79.2L-90.5 90.5M-110.6 -17.5L-126.4 -20.0M-50.8 -99.8L-58.1 -114.0M50.8 -99.8L58.1 -114.0M110.6 -17.5L126.4 -20.0M79.2 79.2L90.5 90.5"/><path stroke-width="1.6" d="M-97.6 66.3L-105.9 71.9M-108.3 46.9L-117.5 50.8M-115.2 25.7L-124.9 27.9M-117.9 3.7L-127.9 4.0M-111.0 -40.0L-120.4 -43.4M-101.6 -60.1L-110.2 -65.2M-88.5 -78.0L-96.0 -84.6M-72.3 -93.2L-78.5 -101.1M-32.9 -113.3L-35.7 -122.9M-11.1 -117.5L-12.0 -127.4M11.1 -117.5L12.0 -127.4M32.9 -113.3L35.7 -122.9M72.3 -93.2L78.5 -101.1M88.5 -78.0L96.0 -84.6M101.6 -60.1L110.2 -65.2M111.0 -40.0L120.4 -43.4M117.9 3.7L127.9 4.0M115.2 25.7L124.9 27.9M108.3 46.9L117.5 50.8M97.6 66.3L105.9 71.9"/></g>
+            <g class="nums" fill="#0b62d6" font-size="17"><text x="-65.1" y="66.1">0</text><text x="-90.9" y="-13.4">100</text><text x="-41.8" y="-81.0">200</text><text x="41.8" y="-81.0">300</text><text x="90.9" y="-13.4">400</text><text x="65.1" y="66.1">500</text></g>
+            <g fill="none" stroke="#c74300"><path stroke-width="2.5" d="M-55.8 45.5A72 72 0 1 1 60.3 39.3M-47.3 38.5L-55.8 45.5M-57.7 19.7L-68.1 23.3M-60.9 2.7L-71.9 3.2M-57.6 -20.0L-68.0 -23.6M-41.4 -44.8L-48.9 -52.8M-7.7 -60.5L-9.1 -71.4M36.7 -48.7L43.3 -57.5M61.0 1.6L72.0 1.9"/><path stroke-width="1.5" d="M-53.8 38.2L-58.7 41.7M-56.7 33.8L-61.9 36.8M-59.7 28.2L-65.1 30.8M-64.7 12.9L-70.6 14.1M-65.4 -8.7L-71.4 -9.5M-55.8 -35.3L-60.9 -38.5M-29.0 -59.3L-31.6 -64.7M15.6 -64.1L17.0 -70.0M58.7 -30.1L64.1 -32.8M55.3 36.0L60.3 39.3"/></g>
+            <g class="nums" fill="#c74300" font-size="14"><text x="-48.0" y="3.1">20</text><text x="-45.3" y="-14.7">40</text><text x="-32.6" y="-34.2">60</text><text x="-6.1" y="-46.6">80</text><text x="28.9" y="-37.3">100</text><text x="48.0" y="2.2">120</text></g>
+            <g class="nums" fill="#161618"><text y="66" font-size="19">R-410A</text><text y="96" font-size="14"><tspan fill="#0b62d6">psig</tspan> <tspan fill="#c74300" dx="6">°F</tspan></text></g>
+            <path transform="rotate(13.7)" fill="#161618" d="M-5 26L-1.500 -122H1.500L5 26Z"/><circle r="13" fill="#161618"/><circle r="5" fill="#8d8d92"/>
+          </svg>
+        </div>
+        <div class="about">Refrigerant pressure and temperature. Slide or type either one to see the other.</div>
+      </a>
     </section>
   </main>
 </div>
 
 <script>
-/* ---------- THE GAME LIST ----------
-   To add a game, put it in its own folder and add a line here, like:
-   { name: "Snake", folder: "snake", about: "Eat, grow, don't bite yourself." },
-*/
-const GAMES = [
-  { name: "Easter Egg Hunt", folder: "easteregghunt", about: "Find the painted eggs hidden around the backyard and the living room. Watch out for the weather." },
-];
-/* Tools work the same way. */
-const TOOLS = [
-  { name: "P/T chart", folder: "ptchart", about: "Refrigerant pressure and temperature. Slide or type either one to see the other." },
-];
-
-for (const [id, items] of [["games", GAMES], ["tools", TOOLS]]) (() => {
-  const box = document.getElementById(id);
-  if (!items.length) {
-    box.innerHTML = '<div class="empty"><p>No games here yet. The first one is on its way.</p><p>Until then, the title up there is a game. Go break it.</p></div>';
-    return;
-  }
-  const ul = document.createElement("ul");
-  for (const g of items) {
-    const li = document.createElement("li"), a = document.createElement("a");
-    const n = document.createElement("strong"), d = document.createElement("span");
-    a.href = g.folder + "/"; n.textContent = g.name; d.textContent = g.about;
-    a.append(n, d); li.append(a); ul.append(li);
-  }
-  box.append(ul);
-})();
-
 /* ---------- THE BREAKABLE TITLE ---------- */
 (() => {
   const $ = id => document.getElementById(id);
