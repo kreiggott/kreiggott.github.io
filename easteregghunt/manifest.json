@@ -1,7 +1,7 @@
 {
   "name": "Easter Egg Hunt",
   "short_name": "Egg Hunt",
-  "description": "Find the painted eggs hidden around the backyard and the living room.",
+  "description": "Find the painted eggs hidden around the backyard, the living room, the construction site and the department store.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

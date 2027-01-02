@@ -2,12 +2,13 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
+  // Reduce Motion (or Windows animations off) calms the eggs, clouds and butterfly. The weather always moves: it is what those levels are about.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SAVE = 'easter-egg-hunt-6', PREFS = 'easter-egg-options';
   const LAYOUT = 2; // raise this when the same seed would hide the eggs elsewhere: a saved game then keeps its level and points but gets fresh eggs
 
   // ---------- Rules. Change the numbers here to tune the game. ----------
-  const RULES = { eggs: 12, freeHints: 2, hintCost: 1, win: 1, bonusWin: 2, guess: 1, wrongTap: 1 };
+  const RULES = { eggs: 12, hintCost: 5, win: 1, bonusWin: 2, guess: 1, wrongTap: 1 };
   // Hardness runs from 0 to 10. A game starts at 0 and climbs slowly: `climb` for each level won, twice that for
   // winning it quickly with no hints, and back down by `ease` after a level that went badly. Easy games stay at 0.
   const PACE = { climb: .25, ease: .5, top: 10 };
@@ -70,7 +71,19 @@
     { name: 'flashlight night',    kind: 'torch',       power: .5 },
     { name: 'flashlight party',    kind: 'partytorch',  power: .5 },
   ] };
-  const NORMAL = { backyard: 'sun', livingroom: 'room' };
+  BONUS.construction = BONUS.backyard; // the same weather
+  BONUS.store = [ // like the living room, with far too many signs in place of the party
+    { name: 'power failure',       kind: 'outage',      power: .5 },
+    { name: 'sign overload',       kind: 'party',       power: .5 },
+    { name: 'ball spill',          kind: 'balls',       power: .5 },
+    { name: 'signs, no power',     kind: 'partyoutage', power: .5 },
+    { name: 'storm power cut',     kind: 'stormcut',    power: .6 },
+    { name: 'ball spill sale',     kind: 'partyballs',  power: .5 },
+    { name: 'darker storm',        kind: 'blackout',    power: .6 },
+    { name: 'flashlight night',    kind: 'torch',       power: .5 },
+    { name: 'flashlight signs',    kind: 'partytorch',  power: .5 },
+  ];
+  const NORMAL = { backyard: 'sun', livingroom: 'room', construction: 'sun', store: 'room' };
   const withParty = (wx, p) => ({ ...wx, party: true, balloons: lerp(4, 9, p) });
   // drops: how many fall. wind: how far they slant. color: how much color is left.
   // shade: how dark it gets. puddles and leaves: how many.
@@ -88,6 +101,8 @@
     blackout:  p => ({ ...KINDS.stormcut(p), color: lerp(.45, .3, p), shade: lerp(.9, .95, p), glow: .1 }),                  // almost nothing to see until the lightning
     party:     p => ({ base: 'room', color: 1, shade: 0, party: true, balloons: lerp(6, 14, p) }),
     flood:     p => ({ base: 'room', color: .9, shade: .1, rain: .7, water: lerp(20, 38, p), murk: lerp(.55, .74, p) }),          // water: how deep
+    balls:     p => ({ base: 'room', color: 1, shade: 0, balls: lerp(.6, 1, p), bouncers: lerp(5, 10, p) }),                   // balls: how much of the floor they cover
+    partyballs: p => withParty(KINDS.balls(p), p),
     torch:     p => ({ base: 'room', color: .9, shade: .97, dark: true, night: true, torch: lerp(.2, .14, p) }),                      // torch: size of the light
     partyoutage: p => withParty(KINDS.outage(p), p),
     partyflood:  p => withParty(KINDS.flood(p), p),
@@ -132,7 +147,8 @@
   function placeObjects(r, W, H, weather, wx) {
     const fence = scene.fenceBase(W, H), placed = [];
     for (const want of scene.plan(r, W, H, weather, wx)) {
-      const obj = scene.kinds[want.kind](makeRng(r.seed()), wx), flip = r.chance(.5) || obj.noFlip ? 1 : -1;
+      const obj = scene.kinds[want.kind](makeRng(r.seed()), wx); if (wx.balls) scene.spill(obj, makeRng(r.seed()));
+      const flip = r.chance(.5) || obj.noFlip ? 1 : -1;
       for (let t = 0; t < 70; t++) {
         let y = fence + (H - fence) * r.range(want.from, want.to) + 6;
         y = Math.round(Math.min(y, H - 14)) + placed.length / 1000; // no two share the same depth
@@ -241,6 +257,21 @@
     return eggs;
   }
 
+  // The prize trophy hides the way the eggs do, after them, so it never changes where they are.
+  function hideTrophy(r, objects, layers, W, H, topEdge, eggs, id) {
+    for (const { obj, spot } of r.shuffle(objects.flatMap(obj => obj.spots.map(spot => ({ obj, spot }))))) {
+      if (spot.big < .84 || eggs.some(e => e.spot === spot)) continue;
+      const size = 1, s = obj.s * 1.02 * size, it = { trophy: id, s, size, spot, tilt: spot.tilt * obj.flip * .35, where: obj.kind, found: false };
+      const bx = obj.x + spot.x * obj.s * obj.flip, by = obj.y + spot.y * obj.s - (spot.mid ? 0 : EGG.h / 2 * s);
+      it.depth = spot.dz === undefined ? obj.y + spot.y * obj.s : obj.y + spot.dz * .0009;
+      for (let d = 0; d <= spot.max; d += 2) {
+        it.x = bx + spot.dx * d * obj.s * obj.flip; it.y = by + spot.dy * d * obj.s; const v = look(it, layers, W, H, topEdge);
+        if (v.share >= .5) { if (v.share <= .8 && !eggs.some(e => Math.hypot(e.x - it.x, e.y - it.y) < 42 * (e.s + s))) return Object.assign(it, v); break; }
+      }
+    }
+    return null; // no room: it stays in the queue for another level
+  }
+
   const fresh = () => ({ h: 0, step: -1, place });
   function buildYard(seed, W, H, spec = fresh(), topEdge = hudEdge(W, H)) {
     scene = SCENES[spec.place];
@@ -256,8 +287,10 @@
       if (!best || eggs.length > best.eggs.length) best = made;
       if (eggs.length >= RULES.eggs) break;
     }
+    best.trophy = spec.trophy ? hideTrophy(makeRng(seed + 31), best.objects, best.layers, W, H, topEdge, best.eggs, spec.trophy) : null;
     return best;
   }
+  const hidden = () => yard.trophy ? [...yard.eggs, yard.trophy] : yard.eggs;
 
   const hudEdge = (W, H) => (wide() <= 700 ? 132 : 76) * Math.sqrt(W * H / (wide() * tall())); // keep eggs clear of the buttons
 
@@ -280,7 +313,7 @@
     yard.groundPic = picture(W, H, c => {
       scene.paintGround(c, makeRng(yard.groundSeed), W, H, lv);
       for (const p of yard.puddles) scene.paintPuddle(c, p);
-      for (const o of yard.objects) { oval(c, o.x + 9 * o.s, o.y + 1, o.shade[0] * o.s, o.shade[1] * o.s, 'rgba(22,80,38,.34)'); }
+      for (const o of yard.objects) { oval(c, o.x + 9 * o.s, o.y + 1, o.shade[0] * o.s, o.shade[1] * o.s, scene.shadow || 'rgba(22,80,38,.34)'); }
     });
     if (snow) {
       frost(yard.groundPic, view.k, .1, 0, lv.depth);
@@ -288,11 +321,12 @@
       for (const o of yard.objects) oval(c, o.x + 9 * o.s, o.y + 1, o.shade[0] * o.s, o.shade[1] * o.s, 'rgba(110,140,180,.32)');
     }
     for (const l of yard.layers) { l.pic = picture(l.w, l.h, c => paintLayer(c, l, 1)); if (snow) { frost(l.pic, view.k, .12, lerp(9, 20, lv.depth), lv.depth); if (lv.depth) bury(l); } if (lv.water) wade(l.pic, l.obj.y - l.y, l.obj.s, lv); if (lv.party) sprinkle(l.pic, l.w * l.h / 2600, l.obj.x); }
-    for (const e of yard.eggs) { e.pic = e.hidden = eggPicture(e.look, e.s); 
-      if (lv.water && (e.spot.dz === undefined || e.spot.y > -20)) { const by = (35 + 29) * e.s; e.hidden = eggPicture(e.look, e.s); wade(e.hidden, by, e.s, lv, e.tilt); }
-      if (lv.party) { e.hidden = eggPicture(e.look, e.s); sprinkle(e.hidden, 5, e.x); }
+    for (const e of hidden()) { e.pic = e.hidden = portrait(e); 
+      if (lv.water && (e.spot.dz === undefined || e.spot.y > -20)) { const by = (35 + 29) * e.s; e.hidden = portrait(e); wade(e.hidden, by, e.s, lv, e.tilt); }
+      if (lv.party) { e.hidden = portrait(e); sprinkle(e.hidden, 5, e.x); }
       if (snow) { // same gray outline on every egg, matching the objects, so a pale one can't vanish
-        e.hidden = frost(eggPicture(e.look, e.s), view.k, .12, lerp(8, 13, lv.depth), lv.depth);
+        e.hidden = frost(portrait(e), view.k, .12, lerp(8, 13, lv.depth), lv.depth);
+        if (e.trophy) continue;
         const c = e.hidden.getContext('2d'), p = new Path2D(); c.setTransform(view.k * e.s, 0, 0, view.k * e.s, 35 * e.s * view.k, 35 * e.s * view.k);
         eggPath(p); c.lineWidth = 2.6; c.strokeStyle = '#a9b5c4'; c.stroke(p);
       } }
@@ -329,6 +363,7 @@
     c.fillStyle = '#000'; cutGlass(c, v);
   }
   function cutGlass(c, v) { // opens the darkness over the glass, while the curtains stay dark
+    if (scene.glassOnly) return c.fillRect(v.x - 5, v.y - 5, v.w + 10, v.h + 10);
     const R = v.x + v.w, top = v.y - 5, mid = v.y + v.h * .66, low = v.y + v.h + 5;
     c.save(); c.beginPath(); c.rect(v.x - 5, top, v.w + 10, v.h + 10); c.clip();
     c.beginPath(); c.moveTo(v.x + 24, top); c.quadraticCurveTo(v.x + 18, v.y + v.h * .5, v.x - 12, mid); c.lineTo(v.x - 12, low); c.lineTo(R + 12, low); c.lineTo(R + 12, mid); c.quadraticCurveTo(R - 18, v.y + v.h * .5, R - 24, top); c.fill(); c.restore();
@@ -346,12 +381,13 @@
     const c = cv.getContext('2d'); c.scale(view.k, view.k); paint(c); return cv;
   }
   const eggPicture = (eggLook, s) => picture(70 * s, 70 * s, c => { c.scale(s, s); c.translate(35, 35); drawEgg(c, eggLook); });
+  const portrait = e => e.trophy ? picture(70 * e.s, 70 * e.s, c => { c.scale(e.s, e.s); c.translate(35, 35); drawTrophy(c, prizeById(e.trophy), (bag.won[e.trophy] || 0) + 1); }) : eggPicture(e.look, e.s);
   function putEgg(c, egg, x, y, size = 1, turn = egg.tilt, alpha = 1, pic = egg.pic) {
     const half = 35 * egg.s * view.k;
     c.save(); c.globalAlpha = alpha; c.translate(x * view.k, y * view.k); c.rotate(turn); c.scale(size, size); c.drawImage(pic, -half, -half); c.restore();
   }
   function drawYard(skip) {
-    const c = ctxYard, todo = game && game.phase === 'hunt' ? yard.eggs.filter(e => !e.found && e !== skip).sort((a, b) => a.depth - b.depth) : [];
+    const c = ctxYard, todo = game && game.phase === 'hunt' ? hidden().filter(e => !e.found && e !== skip).sort((a, b) => a.depth - b.depth) : [];
     c.clearRect(0, 0, cYard.width, cYard.height);
     c.drawImage(yard.groundPic, 0, 0);
     for (const l of yard.layers) {
@@ -376,7 +412,7 @@
     beads = many(46, (_, i) => ({ x: any(), y: any(), r: 1.1 + any() * 1.9, slide: i % 5 === 0, wait: any() * 6, trail: 0 }));
   }
   function drawWindowRain(c, v, dt) {
-    const LEAN = .1, move = dt * (calm ? .6 : 1), stormy = yard.wx.lightning; // the rain is the whole point of this view, so it still falls when motion is reduced, only slower
+    const LEAN = .1, move = dt, stormy = yard.wx.lightning;
     c.fillStyle = stormy ? 'rgba(70,84,108,.3)' : 'rgba(176,192,204,.34)'; c.fillRect(v.x, v.y, v.w, v.h);
     if (bolt) { c.globalAlpha = bolt.g || 0; c.fillStyle = 'rgba(205,222,255,.5)'; c.fillRect(v.x, v.y, v.w, v.h); paintBolt(c); c.globalAlpha = 1; }
     c.lineCap = 'butt';
@@ -386,7 +422,7 @@
       c.strokeStyle = far ? 'rgba(232,241,248,.3)' : 'rgba(238,246,252,.5)'; c.lineWidth = far ? .9 : 1.4; c.stroke();
     }
     for (const b of beads) {
-      if (b.slide && !calm) { b.wait -= dt; if (b.wait < 0) { b.y += dt * .16; b.trail = Math.min(26, b.trail + dt * 30); if (b.y > 1.1) Object.assign(b, { y: Math.random() * .4, x: Math.random(), wait: 2 + Math.random() * 6, trail: 0 }); } }
+      if (b.slide) { b.wait -= dt; if (b.wait < 0) { b.y += dt * .16; b.trail = Math.min(26, b.trail + dt * 30); if (b.y > 1.1) Object.assign(b, { y: Math.random() * .4, x: Math.random(), wait: 2 + Math.random() * 6, trail: 0 }); } }
       const x = v.x + b.x * v.w, y = v.y + b.y * v.h;
       if (b.trail) strokeLine(c, [[x, y - b.trail], [x, y]], 'rgba(235,244,250,.28)', b.r * 1.1);
       oval(c, x, y, b.r, b.r * 1.25, stormy ? 'rgba(190,206,226,.55)' : 'rgba(225,238,246,.75)'); oval(c, x - b.r * .3, y - b.r * .4, b.r * .35, b.r * .4, 'rgba(255,255,255,.9)');
@@ -396,6 +432,7 @@
   // ---------- Moving things ----------
   let last = 0, skyWait = 0;
   function frame(now) {
+    requestAnimationFrame(frame); // first, so that one failed frame can't stop the game
     const real = Math.min(1, (now - last) / 1000), dt = Math.min(.05, real); last = now;
     if (playing && !paused) tick(real);
     const c = ctxFx;
@@ -404,7 +441,6 @@
     else if (!calm) { skyWait += dt; if (skyWait > .05) { drawSky(skyWait); skyWait = 0; } if (yard.weather === 'sun') drawButterfly(c, now / 1000, dt); }
     drawWeather(c, now / 1000, dt);
     effects = effects.filter(f => { f.t += dt / f.life; if (f.t >= 1) { f.end && f.end(); return false; } f.draw(c, f.t); return true; });
-    requestAnimationFrame(frame);
   }
   function drawButterfly(c, t, dt) {
     const { W, H } = yard;
@@ -418,17 +454,16 @@
     oval(c, 0, 0, 1.8, 8, '#3a2a26'); c.restore();
   }
   // ---------- Weather ----------
-  // Lightning is one soft, slow glow at a time, at least 5 seconds apart, and can be turned off.
-  let flashOn = !calm; try { const f = localStorage.getItem('easter-egg-lightning'); if (f) flashOn = f === 'on'; } catch { /* keep the default */ }
+  // Lightning is one soft, slow glow at a time, at least 5 seconds apart. Keep it that way: it runs for everyone.
   let drops = [], bolt = null, nextBolt = 3, splash = 0;
-  const restShade = () => yard.wx.shade - (yard.wx.lightning && !flashOn ? .16 : 0);
+  const restShade = () => yard.wx.shade;
   function setShade(v) { $('shade').style.opacity = v; }
   let leaves = [], gusts = [];
   function newWeather() {
     const many = (n, make) => Array.from({ length: Math.round(n || 0) }, make), any = Math.random, wx = yard.wx;
     drops = many(wx.drops, () => ({ x: any(), y: any(), v: .8 + any() * .4, s: any() }));
     leaves = many(wx.leaves, () => ({ x: any(), y: .25 + any() * .75, v: .7 + any() * .7, a: any() * 6, col: ['#7fa04a', '#a5743c', '#c79a3e', '#5f8a45'][Math.floor(any() * 4)] }));
-    gusts = many(wx.whiteout && !calm ? 6 : 0, (_, i) => ({ x: any() * 2.1 - .6, y: (i + .5) / 6, v: .5 + any() * .5, s: .6 + any() * .5 }));
+    gusts = many(wx.whiteout ? 6 : 0, (_, i) => ({ x: any() * 2.1 - .6, y: (i + .5) / 6, v: .5 + any() * .5, s: .6 + any() * .5 }));
     bolt = null; nextBolt = 2.5; if (scene.indoor) newRoom(); else balloons = [];
   }
   const puff = (() => { // one soft cloud of blowing snow
@@ -440,18 +475,18 @@
     const { W, H, weather, wx } = yard;
     if (weather === 'sun') return;
     if (scene.indoor) return drawRoom(c, t, dt);
-    const move = calm ? 0 : dt, gusty = wx.wind > .4 && !calm ? 1 + .22 * Math.sin(t * .9) + .13 * Math.sin(t * 2.3) : 1, wind = wx.wind * gusty;
+    const move = dt, gusty = wx.wind > .4 ? 1 + .22 * Math.sin(t * .9) + .13 * Math.sin(t * 2.3) : 1, wind = wx.wind * gusty;
     c.save(); c.scale(view.k, view.k); c.lineCap = 'round';
     if (weather === 'snow') {
       const fall = wx.whiteout ? .3 : .09;
       if (wx.whiteout) { // the blizzard: a white haze that thickens and thins, with clouds of snow blowing through
-        c.fillStyle = `rgba(238,245,254,${calm ? .45 : .27 + .16 * Math.sin(t * .8)})`; c.fillRect(0, 0, W, H);
+        c.fillStyle = `rgba(238,245,254,${.27 + .16 * Math.sin(t * .8)})`; c.fillRect(0, 0, W, H);
         for (const g of gusts) { g.x -= move * g.v * gusty; if (g.x < -.6) { g.x = 1.5; g.y = Math.random(); g.v = .5 + Math.random() * .5; } const s = Math.sqrt(W * H) * 1.25 * g.s; c.drawImage(puff, g.x * W - s * .6, g.y * H - s * .22, s * 1.2, s * .44); }
       }
       c.beginPath();
       for (const d of drops) {
         d.y = wrap(d.y + move * fall * d.v, -.03, 1.03); d.x = wrap(d.x - move * fall * wind * d.v * H / W, -.05, 1.05);
-        const x = d.x * W + (calm || wx.whiteout ? 0 : Math.sin(t * .8 + d.s * 9) * 16), y = d.y * H, s = 2 + d.s * 3.6;
+        const x = d.x * W + (wx.whiteout ? 0 : Math.sin(t * .8 + d.s * 9) * 16), y = d.y * H, s = 2 + d.s * 3.6;
         if (wx.whiteout) { c.moveTo(x, y); c.lineTo(x + 14 + d.s * 34, y - (14 + d.s * 34) / wind); } else { c.moveTo(x + s, y); c.arc(x, y, s, 0, TAU); }
       }
       if (wx.whiteout) { c.lineWidth = 7; c.strokeStyle = 'rgba(150,175,205,.35)'; c.stroke(); c.lineWidth = 4.5; c.strokeStyle = '#ffffff'; c.stroke(); }
@@ -470,7 +505,7 @@
     }
     c.restore();
     splash -= move * (drops.length / 110);
-    if (!calm && splash <= 0) { // rings where drops land in the puddles
+    if (splash <= 0) { // rings where drops land in the puddles
       splash = .07;
       const p = yard.puddles[Math.floor(Math.random() * yard.puddles.length)], a = Math.random() * TAU, k = Math.sqrt(Math.random()) * .7, x = p.x + Math.cos(a) * p.rx * k, y = p.y + Math.sin(a) * p.ry * k;
       if (!isCovered(yard.layers, x, y, p.y) && !isCovered(yard.layers, x, y, y)) addFx(.55, (q, u) => { q.save(); q.scale(view.k, view.k); q.globalAlpha = (1 - u) * .8; q.beginPath(); q.ellipse(x, y, 4 + 15 * u, 1.4 + 5 * u, 0, 0, TAU); q.strokeStyle = '#eaf7fb'; q.lineWidth = 2; q.stroke(); q.restore(); });
@@ -483,11 +518,9 @@
     nextBolt -= dt;
     if (nextBolt <= 0) {
       nextBolt = 5.5 + Math.random() * 4;
-      if (flashOn) {
-        const x = win ? win.x + win.w * (.25 + Math.random() * .5) : W * (.1 + Math.random() * .8), y = win ? win.y - 10 : -10, low = win ? win.y + win.h * .8 : scene.fenceBase(W, H) - 185;
-        const limb = (x0, y0, n, lean) => { const pts = [[x0, y0]]; for (let i = 1; i <= n; i++) pts.push([pts[i - 1][0] + lean + (Math.random() - .5) * 64, y0 + (low - y0) * i / n]); return pts; };
-        const pts = limb(x, y, 6, 0); bolt = { t: 0, pts, forks: [limb(...pts[2], 3, 42), limb(...pts[3], 2, -46)] };
-      }
+      const x = win ? win.x + win.w * (.25 + Math.random() * .5) : W * (.1 + Math.random() * .8), y = win ? win.y - 10 : -10, low = win ? win.y + win.h * .8 : scene.fenceBase(W, H) - 185;
+      const limb = (x0, y0, n, lean) => { const pts = [[x0, y0]]; for (let i = 1; i <= n; i++) pts.push([pts[i - 1][0] + lean + (Math.random() - .5) * 64, y0 + (low - y0) * i / n]); return pts; };
+      const pts = limb(x, y, 6, 0); bolt = { t: 0, pts, forks: [limb(...pts[2], 3, 42), limb(...pts[3], 2, -46)] };
       thunder();
     }
     if (!bolt) return;
@@ -498,22 +531,28 @@
     if (bolt.t > .5 && glow <= 0) { bolt = null; setShade(restShade()); }
   }
   // ---------- Indoors ----------
-  let balloons = [], drips = [], glints = [], dripWait = 0;
+  let bouncers = [], balloons = [], drips = [], glints = [], dripWait = 0;
   function newRoom() {
     const any = Math.random, { W, H, wx } = yard, f = scene.fenceBase(W, H), many = (n, make) => Array.from({ length: Math.round(n || 0) }, make);
     newWindowRain();
     balloons = many(wx.balloons, () => ({ x: any(), y: any(), v: .5 + any() * .6, s: .8 + any() * .5, a: any() * 6, col: ['#e0503f', '#3f9ad8', '#ffb52e', '#b678e0', '#3fae8c', '#f26d9b'][Math.floor(any() * 6)] }));
+    bouncers = many(wx.bouncers, () => ({ x: any(), y: any(), v: (any() < .5 ? -1 : 1) * (.05 + any() * .07), a: any() * 6, high: .7 + any() * .6, look: any() }));
     drips = many(wx.water && 7, () => [W * (.06 + any() * .88), f + (H - f) * (.1 + any() * .85)]);
     glints = many(wx.water && 70, () => ({ x: any() * W, y: f + 14 + any() * (H - f - 20), a: any() * 6 })).filter(g => !isCovered(yard.layers, g.x, g.y, g.y));
   }
   function drawRoom(c, t, dt) {
-    const { W, H, wx } = yard, move = calm ? 0 : dt;
+    const { W, H, wx } = yard, move = dt;
     c.save(); c.scale(view.k, view.k);
     for (const b of balloons) { // drifting up and across
-      b.y -= move * .045 * b.v; b.x = wrap(b.x + move * .02 * Math.sin(b.a + t * .3), -.05, 1.05); if (b.y < -.2) { b.y = 1.1; b.x = Math.random(); }
+      b.y -= move * .045 * b.v * (scene.flyer ? -1.2 : 1); if (scene.flyer && b.y > 1.1) { b.y = -.1; b.x = Math.random(); } b.x = wrap(b.x + move * .02 * Math.sin(b.a + t * .3), -.05, 1.05); if (b.y < -.2) { b.y = 1.1; b.x = Math.random(); }
       const x = b.x * W + Math.sin(t * .7 + b.a) * 16, y = b.y * H, s = b.s;
-      c.save(); c.translate(x, y); c.rotate(Math.sin(t * .7 + b.a) * .1); c.scale(s, s); c.beginPath(); c.moveTo(0, 46); c.bezierCurveTo(14, 74, -14, 96, 4, 128); c.strokeStyle = '#fff8e6'; c.lineWidth = 2.4; c.stroke();
+      c.save(); c.translate(x, y); c.rotate(Math.sin(t * .7 + b.a) * (scene.flyer ? .5 : .1)); c.scale(s, s); if (scene.flyer) { scene.flyer(c, b); c.restore(); continue; } c.beginPath(); c.moveTo(0, 46); c.bezierCurveTo(14, 74, -14, 96, 4, 128); c.strokeStyle = '#fff8e6'; c.lineWidth = 2.4; c.stroke();
       shape(c, b.col, p => poly(p, [[-5, 50], [5, 50], [0, 40]]), null, 2); shape(c, b.col, p => { p.moveTo(0, 43); p.bezierCurveTo(-26, 30, -36, 8, -34, -10); p.bezierCurveTo(-32, -50, 32, -50, 34, -10); p.bezierCurveTo(36, 8, 26, 30, 0, 43); }, () => { oval(c, 20, 6, 20, 38, dark(b.col, .14)); oval(c, -14, -20, 6, 11, 'rgba(255,255,255,.7)', 0, .4); }, 2.6); c.restore();
+    }
+    for (const b of bouncers) { // loose balls hopping across the floor
+      b.x = wrap(b.x + move * b.v, -.05, 1.05); b.a += move * 2.6 / b.high ** .5;
+      const f = scene.fenceBase(W, H), y = f + (H - f) * (.12 + .84 * b.y), s = scene.size(y, W, H), up = Math.abs(Math.sin(b.a)) * 120 * b.high * s, x = b.x * W;
+      oval(c, x + 4, y + 2, 15 * s * (1 - up / 300), 4.5 * s * (1 - up / 300), 'rgba(60,45,90,.28)'); scene.ball(c, x, y - up - 15 * s, 16 * s, b.look, b.a * Math.sign(b.v) * 1.4);
     }
     c.restore();
     if (wx.dark && balloons.length) { c.save(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = +$('shade').style.opacity; c.drawImage($('shade'), 0, 0, cFx.width, cFx.height); c.restore(); } // balloons are as dark as the room
@@ -523,18 +562,10 @@
       c.lineCap = 'round'; c.strokeStyle = '#f2fcfd'; c.lineWidth = 2.6;
       for (const g of glints) { const a = .5 + .5 * Math.sin(t * 1.4 + g.a), s = scene.size(g.y, W, H); c.globalAlpha = a * .6; c.beginPath(); c.moveTo(g.x - 15 * s, g.y); c.quadraticCurveTo(g.x, g.y - 5 * s, g.x + 15 * s, g.y); c.stroke(); }
       c.globalAlpha = 1; dripWait -= move;
-      if (!calm && dripWait <= 0) { dripWait = .16; const [x, y] = drips[Math.floor(Math.random() * drips.length)]; addFx(.5, (q, u) => { q.save(); q.scale(view.k, view.k); oval(q, x, y * u * u, 3, 8, '#bfe6ee'); q.restore(); }, () => { if (yard.wx.water && !isCovered(yard.layers, x, y, y)) addFx(.8, (q, u) => { q.save(); q.scale(view.k, view.k); q.globalAlpha = 1 - u; q.strokeStyle = '#f2fcfd'; q.lineWidth = 2.5; for (const k of [1, .55]) { q.beginPath(); q.ellipse(x, y, 44 * u * k, 14 * u * k, 0, 0, TAU); q.stroke(); } q.restore(); }); }); }
+      if (dripWait <= 0) { dripWait = .16; const [x, y] = drips[Math.floor(Math.random() * drips.length)]; addFx(.5, (q, u) => { q.save(); q.scale(view.k, view.k); oval(q, x, y * u * u, 3, 8, '#bfe6ee'); q.restore(); }, () => { if (yard.wx.water && !isCovered(yard.layers, x, y, y)) addFx(.8, (q, u) => { q.save(); q.scale(view.k, view.k); q.globalAlpha = 1 - u; q.strokeStyle = '#f2fcfd'; q.lineWidth = 2.5; for (const k of [1, .55]) { q.beginPath(); q.ellipse(x, y, 44 * u * k, 14 * u * k, 0, 0, TAU); q.stroke(); } q.restore(); }); }); }
     }
     c.restore();
   }
-  function paintFlash() {
-    for (const el of document.querySelectorAll('.flash')) { el.innerHTML = 'Lightning <i></i>'; el.setAttribute('role', 'switch'); el.setAttribute('aria-checked', flashOn); }
-  }
-  for (const el of document.querySelectorAll('.flash')) el.addEventListener('click', () => {
-    flashOn = !flashOn; bolt = null; nextBolt = 1; if (playing) toast(`Lightning is ${flashOn ? 'on' : 'off'}.`); setShade(restShade()); paintFlash();
-    try { localStorage.setItem('easter-egg-lightning', flashOn ? 'on' : 'off'); } catch { /* not saved */ }
-  });
-  paintFlash();
   const addFx = (life, draw, end) => effects.push({ t: 0, life, draw, end });
   function burst(x, y, colors) {
     const bits = Array.from({ length: 14 }, (_, i) => ({ a: i / 14 * TAU + Math.random() * .3, d: 45 + Math.random() * 45, s: 4 + Math.random() * 5, col: colors[i % colors.length] }));
@@ -578,10 +609,15 @@
     $('num').textContent = rule().counter ? `${foundCount()}/${yard.eggs.length}` : ''; $('num').hidden = !rule().counter; $('count').classList.toggle('bare', !rule().counter);
     $('pts').textContent = game.points; $('points').hidden = !!game.free;
     $('time').hidden = !rule().timed; $('clock').textContent = clock(game.time); $('time').classList.toggle('low', game.time <= 15);
-    $('price').textContent = game.free ? '' : game.hints > 0 ? `${game.hints} free` : plural(RULES.hintCost, 'point'); $('hint').style.opacity = canHint() ? 1 : .6;
-    $('finish').hidden = rule().counter; $('flash').hidden = !yard.wx.lightning;
+    $('price').textContent = game.free ? '' : `${game.hints} left`; $('prize').hidden = !yard.trophy; if (yard.trophy) paintPrize(); $('hint').style.opacity = canHint() ? 1 : .6;
+    $('finish').hidden = rule().counter;
   }
-  const canHint = () => game.free || game.hints > 0 || game.points >= RULES.hintCost;
+  const canHint = () => game.free || game.hints > 0;
+  function paintPrize() { // the trophy hiding in this level: a shadow until it is found
+    const cv = $('prize').firstElementChild, c = cv.getContext('2d'), t = yard.trophy; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 96, 96);
+    if (t.found) { c.translate(48, 50); c.scale(1.4, 1.4); drawTrophy(c, prizeById(t.trophy), bag.won[t.trophy]); } else ghost(c, prizeById(t.trophy), 48, 50, 1.4, '#8fa58c');
+    $('prize').setAttribute('aria-label', t.found ? 'Trophy found' : 'A trophy is hiding here');
+  }
   function bump(id) { const el = $(id); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   let toastTimer;
   function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600); }
@@ -603,14 +639,14 @@
     if (yard.wx.torch && dragged) { dragged = false; return; } // the end of a drag is not a tap
     const unit = 1 / view.scale, now = performance.now(), at = onPage(ev.clientX, ev.clientY), x = (at.x - view.x) * unit, y = (at.y - view.y) * unit;
     let hit = null, near = (ev.pointerType === 'mouse' ? 7 : 16) * unit;
-    for (const e of yard.eggs) if (!e.found) {
+    for (const e of hidden()) if (!e.found) {
       for (const [sx, sy] of e.seen) { const d = Math.hypot(sx - x, sy - y); if (d < near) { near = d; hit = e; } }
       if (!hit) { // the covered part of an egg is still that egg
         const dx = (x - e.x) / e.s, dy = (y - e.y) / e.s, cos = Math.cos(e.tilt), sin = Math.sin(e.tilt);
         if (insideEgg(dx * cos + dy * sin, dy * cos - dx * sin)) hit = e;
       }
     }
-    if (hit) { lastHit = { x, y, at: now }; return collect(hit); }
+    if (hit) { lastHit = { x, y, at: now }; return hit.trophy ? collectTrophy(hit) : collect(hit); }
     // A double tap must not cost a point.
     if (now - lastMiss < 300 || (now - lastHit.at < 600 && Math.hypot(x - lastHit.x, y - lastHit.y) < 60 * unit)) return;
     lastMiss = now; miss(x, y);
@@ -642,12 +678,18 @@
     if (won) playing = false; // stop the clock
     $('say').textContent = rule().counter ? `Egg found. ${n} of ${yard.eggs.length}.` : 'Egg found.';
   }
+  function collectTrophy(t) {
+    const { name } = prizeById(t.trophy); t.found = true; bag.won[t.trophy] = (bag.won[t.trophy] || 0) + 1; bag.waiting = bag.waiting.filter(id => id !== t.trophy); keep();
+    drawYard(); save(); showHud(); bump('prize'); beep([659, 784, 988, 1319, 1568], .08); burst(t.x, t.y, ['#ffd23f', '#fffef8', '#ff8f3a', '#f58fb0']);
+    addFx(calm ? .6 : 1.1, (c, u) => putEgg(c, t, t.x, t.y - (calm ? 0 : 50 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2)), calm ? 1 : 1 + Math.sin(Math.min(1, u * 2) * Math.PI / 2) * .9, 0, Math.min(1, (1 - u) * 3)));
+    toast(`You found ${name}! It's on your prize shelf.`); $('say').textContent = `Trophy found: ${name}.`;
+  }
   function hint() {
     const left = yard.eggs.filter(e => !e.found);
     if (!playing || paused || effects.some(f => f.hint)) return;
     if (!left.length) return toast('No eggs left to hint at. Press "I\'m done".');
-    if (!canHint()) return toast(`You need ${plural(RULES.hintCost, 'point')} for a hint. Win a level or pick the prize egg.`);
-    if (game.free) { /* hints cost nothing in Freeplay */ } else if (game.hints > 0) game.hints--; else { addPoints(-RULES.hintCost); bump('points'); }
+    if (!canHint()) return toast('No hints left. The store between levels sells them.');
+    if (game.free) { /* hints cost nothing in Freeplay */ } else game.hints--;
     game.hinted++; showHud(); save();
     const e = left[Math.floor(Math.random() * left.length)], a = Math.random() * TAU, size = 120, x = e.x + Math.cos(a) * 55, y = e.y + Math.sin(a) * 55;
     beep([660, 880], .1, 'sine', .1);
@@ -662,7 +704,7 @@
     if (game.phase !== 'hunt') return;
     playing = paused = false; $('hud').hidden = $('pause').hidden = true; $('toast').hidden = true;
     const total = yard.eggs.length, n = foundCount(), won = n === total;
-    game.phase = 'result'; game.won = won; game.why = why; game.picked = -1;
+    game.phase = 'result'; game.won = won; game.why = why; game.picked = -1; game.prize = nextPrize();
     game.gain = won ? yard.wx.bonus ? RULES.bonusWin : RULES.win : 0; addPoints(game.gain);
     const step = why === 'skip' ? -1 : stepFor(won, n / total, game.misses, game.hinted, game.used / total);
     game.nextH = game.free || game.easy || yard.wx.bonus ? game.h : Math.min(PACE.top, Math.max(0, game.h + step * (step > 0 ? PACE.climb : PACE.ease)));
@@ -676,10 +718,15 @@
     $('missedText').textContent = `${why === 'time' ? "Time's up! " : ''}You missed ${plural(missed.length, 'egg')}.`; $('missed').hidden = false; $('missedGo').focus({ preventScroll: true });
   }
   // Two eggs: one is plastic with a prize, the other is real and only makes a sandwich.
+  function nextPrize() { // one from this place's set: first the ones not won yet, then the ones to turn silver and gold
+    const set = PRIZES.filter(p => p.place === yard.spec.place), free = set.filter(p => !bag.waiting.includes(p.id)), all = free.length ? free : set, n = p => bag.won[p.id] || 0, low = Math.min(...all.map(n));
+    const pool = all.filter(p => n(p) === low); return pool[Math.floor(Math.random() * pool.length)].id;
+  }
   function choices() {
     const r = makeRng(yard.seed + 99), keys = r.shuffle(Object.keys(scene.eggs));
-    return { good: r.int(0, 1), prize: r.pick(PRIZES), looks: [0, 1].map(i => makeEggLook(r, r.pick(scene.eggs[keys[i]]))) };
+    return { good: r.int(0, 1), prize: prizeById(game.prize), looks: [0, 1].map(i => makeEggLook(r, r.pick(scene.eggs[keys[i]]))) };
   }
+  const bare = prize => prize.name.replace(/^an? /, '');
   const eggButtons = [...$('choice').children];
   function showResult() {
     effects = []; $('missed').hidden = true; drawYard();
@@ -688,6 +735,7 @@
     $('choice').hidden = $('pick').hidden = !!game.free; // no points and no prize egg in Freeplay
     if (game.free) { $('doneText').textContent = `Time: ${clock(game.used)}.`; drawBasket(); $('done').hidden = false; $('done').scrollTop = 0; return showNext(); }
     $('doneText').textContent = game.won ? `${yard.wx.bonus ? 'Bonus level! ' : ''}+${plural(game.gain, 'point')}. You have ${game.points}.` : `No point for this level. You have ${game.points}.`;
+    if (yard.trophy && !yard.trophy.found) $('doneText').textContent += ` The ${bare(prizeById(yard.trophy.trophy))} got away, but will hide again.`;
     $('pick').textContent = 'Pick one egg. One is plastic with a prize inside. The other is a real egg.';
     drawBasket(); eggButtons.forEach((b, i) => { b.disabled = false; b.className = ''; drawChoice(b.firstChild, looks[i], null, 0); });
     $('after').hidden = true; $('done').hidden = false; $('done').scrollTop = 0;
@@ -695,13 +743,13 @@
   }
   function pickEgg(i) {
     if (game.picked >= 0) return;
-    game.picked = i; if (i === choices().good) { addPoints(RULES.guess); beep([659, 784, 988, 1319], .09); } else beep([330, 262], .18);
+    game.picked = i; if (i === choices().good) { addPoints(RULES.guess); beep([659, 784, 988, 1319], .09); const { id } = choices().prize; bag.waiting = [...bag.waiting.filter(w => w !== id), id]; keep(); } else beep([330, 262], .18);
     save(); openEggs(calm);
   }
   function openEggs(now) {
     const { good, prize, looks } = choices(), mine = game.picked, right = mine === good, t0 = performance.now();
     eggButtons.forEach((b, i) => { b.disabled = true; b.className = i === mine ? '' : 'other'; });
-    $('pick').textContent = right ? `You got ${prize.name}! +${RULES.guess} point. You have ${game.points}.` : `An egg sandwich. The other egg had ${prize.name}.`;
+    $('pick').textContent = right ? `You won ${prize.name}! +${RULES.guess} point. Now it hides in the next level: find it there to put it on your shelf.` : `An egg sandwich. The other egg had ${prize.name}.`;
     showNext();
     (function grow() {
       const t = performance.now() - t0, at = i => now ? 1 : Math.min(1, Math.max(0, (t - (i === mine ? 0 : 450)) / 380)), ease = u => 1 - (1 - u) ** 3;
@@ -715,7 +763,7 @@
       : game.easy ? 'Next level: just as easy.'
       : lv.bonus ? `Next is a bonus level: ${lv.name}! Win it for ${plural(RULES.bonusWin, 'point')}.`
       : `Next level: ${d > 0 ? 'a bit harder' : d < 0 ? 'a bit easier' : 'about as hard'}. Bonus level in ${plural(wait, 'level')}.`;
-    $('flash2').hidden = !lv.lightning; $('leave').textContent = game.free ? 'Choose another level' : 'Main menu'; $('after').hidden = false; $('next').focus({ preventScroll: true });
+    $('leave').textContent = game.free ? 'Choose another level' : 'Main menu'; $('toShop').hidden = $('toShelf').hidden = !!game.free; $('after').hidden = false; $('next').focus({ preventScroll: true });
   }
   function drawBasket() {
     const c = $('basket').getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 600, 400); c.translate(300, 380); c.scale(1.5, 1.5);
@@ -736,19 +784,18 @@
   function start(seed, spec = fresh(), size = newSize(), topEdge) {
     yard = buildYard(seed, size[0], size[1], spec, topEdge); flutter = null; effects = []; newWeather();
   }
-  function show(...ids) { for (const id of ['title', 'hud', 'pause', 'missed', 'done']) $(id).hidden = !ids.includes(id); }
+  function show(...ids) { for (const id of ['title', 'hud', 'pause', 'missed', 'done', 'shop', 'shelf']) $(id).hidden = !ids.includes(id); }
   function newGame(extra) {
-    game = { place, easy: prefs.easy, timer: prefs.timer, hide: prefs.hide, h: 0, level: 1, points: 0, hints: RULES.freeHints, ...extra };
+    game = purse({ place, easy: prefs.easy, timer: prefs.timer, hide: prefs.hide, h: 0, level: 1, ...extra });
     nextYard(!game.free && !yard.wx.bonus && yard.spec.h === 0 && !foundCount()); // the yard behind the title is ready to use
   }
-  function nextYard(keep) {
-    const spec = specOf(game.level, game.h), lv = levelFor(spec);
+  function nextYard(keep_) { // keep_: play the yard that is already there
+    const spec = specOf(game.level, game.h), lv = levelFor(spec); if (!game.free && bag.waiting.length) { spec.trophy = bag.waiting.at(-1); keep_ = false; }
     Object.assign(game, { misses: 0, hinted: 0, used: 0, time: lv.seconds, phase: 'hunt', picked: -1 });
-    if (!keep) { start(freshSeed(), spec); fit(); }
+    if (!keep_) { start(freshSeed(), spec); fit(); }
     effects = []; playing = true; paused = false; show('hud'); showHud(); drawYard(); save();
-    toast(game.free ? `Freeplay: ${game.step < 0 ? 'normal level' : lv.name}` : lv.bonus ? `Level ${game.level}. Bonus: ${lv.name}!` : `Level ${game.level}`);
-    if (lv.lightning && !flashOn) toast('Lightning is switched off. Use the Lightning switch to see it.');
-    $('say').textContent = `${yard.eggs.length} eggs are hidden.`;
+    toast(game.free ? `Freeplay: ${game.step < 0 ? 'normal level' : lv.name}` : lv.bonus ? `Level ${game.level}. Bonus: ${lv.name}!${yard.trophy ? ' Find your trophy too.' : ''}` : `Level ${game.level}${yard.trophy ? '. Your trophy is hiding here too!' : ''}`);
+    $('say').textContent = `${yard.eggs.length} eggs are hidden.${yard.trophy ? ' So is a trophy.' : ''}`;
   }
   // Each place keeps its own game, so you can leave and continue later, even on another day.
   let games = {}, prefs = { easy: false, timer: false, hide: false, place: 'backyard', eggs: 2 };
@@ -758,18 +805,29 @@
     if (!game || game.free) return;
     games[game.place] = JSON.parse(JSON.stringify({ layout: LAYOUT, game, seed: yard.seed, size: [yard.W, yard.H], spec: yard.spec, topEdge: yard.topEdge, found: yard.eggs.map(e => e.found) })); write(SAVE, games);
   }
+  // Points, hints, trophies and decorations belong to the player, whichever place is being played.
+  const BAG = 'easter-egg-shelf';
+  let bag = { points: 0, hints: 0, won: {}, waiting: [], own: [], off: [] };
+  const keep = () => write(BAG, bag);
+  const purse = g => Object.defineProperties(g, Object.fromEntries(['points', 'hints'].map(k => [k, { enumerable: true, configurable: true, get: () => bag[k], set: v => { bag[k] = v; keep(); } }])));
+  function openBag() {
+    const old = read(BAG), ids = (list, from) => Array.isArray(list) ? [...new Set(list)].filter(id => from.some(x => x.id === id)) : [];
+    if (!old) { bag.points = Object.values(games).reduce((n, s) => n + (s && s.game && +s.game.points || 0), 0); return; } // points from before there was a store
+    bag = { points: Math.max(0, +old.points || 0), hints: Math.max(0, +old.hints || 0), won: {}, waiting: ids(old.waiting, PRIZES), own: ids(old.own, DECOR), off: ids(old.off, DECOR) };
+    for (const p of PRIZES) if (old.won && old.won[p.id] > 0) bag.won[p.id] = +old.won[p.id];
+  }
   const pickedUp = old => old.game.phase === 'result' && old.game.picked >= 0; // that level is finished, so the next one is up
   function resume() {
     const old = games[place]; if (!old) return newGame();
     try {
-      game = JSON.parse(JSON.stringify(old.game)); game.timer = prefs.timer; game.hide = prefs.hide;
+      game = purse(JSON.parse(JSON.stringify(old.game))); game.timer = prefs.timer; game.hide = prefs.hide;
       const eased = prefs.easy && !game.easy; game.easy = prefs.easy; if (eased) game.h = game.nextH = 0;
       const stale = (old.layout || 1) !== LAYOUT || (phone() && old.size[0] < old.size[1]); // an upright yard from before phones played sideways
       if (pickedUp(old) || (stale && game.phase === 'result')) { game.level++; game.h = game.nextH; return nextYard(); }
       if (eased && game.phase === 'hunt' && (old.spec.h > 0 || old.spec.step >= 0) || stale) return nextYard(); // swap the hard level for an easy one
       start(old.seed, old.spec, old.size, old.topEdge);
       if (yard.eggs.length !== old.found.length) return nextYard();
-      yard.eggs.forEach((e, i) => { e.found = old.found[i]; });
+      yard.eggs.forEach((e, i) => { e.found = old.found[i]; }); if (yard.trophy) yard.trophy.found = !bag.waiting.includes(yard.trophy.trophy);
       if (game.phase === 'hunt' && !foundCount() && (wide() > tall()) !== (yard.W > yard.H)) start(old.seed, old.spec); // the screen was turned
       fit(); effects = [];
       if (game.phase !== 'hunt') { show(); return showResult(); }
@@ -789,7 +847,7 @@
     for (const b of $('places').children) b.setAttribute('aria-pressed', b.dataset.place === place);
     const old = games[place], level = old && old.game.level + (pickedUp(old) ? 1 : 0);
     for (const c of options) c.checked = prefs[c.dataset.option]; $('bonusRule').hidden = prefs.easy;
-    $('go').firstChild.textContent = old ? 'Continue' : 'Start'; $('where').textContent = old ? `Level ${level}, ${plural(old.game.points, 'point')}` : ''; $('where').hidden = !old;
+    $('go').firstChild.textContent = old ? 'Continue' : 'Start'; $('where').textContent = old ? `Level ${level}, ${plural(bag.points, 'point')}` : ''; $('where').hidden = !old;
     $('again').hidden = !old; $('again').textContent = sure ? `Yes, erase level ${level} and start over` : 'Start over'; $('again').classList.toggle('sure', sure);
     $('eggs').replaceChildren(...EGG_LEVELS.map(([name], i) => { const b = button(name, () => { beep([660], 0); setPref('eggs', i); $('eggs').children[i].focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', i === prefs.eggs); return b; }));
     $('levels').replaceChildren(...[{ name: 'normal level' }, ...BONUS[place]].map((w, i) => { const b = button(upper(w.name), () => { beep([523, 784], .09); newGame({ free: true, easy: false, step: i - 1, h: EGG_LEVELS[prefs.eggs][1] }); }); b.dataset.test = i - 1; return b; }));
@@ -807,6 +865,50 @@
   $('toFree').addEventListener('click', () => { sure = false; $('main').hidden = true; $('free').hidden = false; paintTitle(); $('title').scrollTop = 0; });
   $('toMain').addEventListener('click', () => { $('main').hidden = false; $('free').hidden = true; $('title').scrollTop = 0; });
   $('leave').addEventListener('click', leave);
+  // ---------- The store and the prize shelf ----------
+  let shelfFrom = 'done', shelfCells = [], shelfTimer = 0;
+  function openShop() {
+    $('coins').textContent = plural(game.points, 'point'); $('hintsHave').textContent = `You have ${game.hints}.`; $('buyHint').textContent = plural(RULES.hintCost, 'point'); $('buyHint').classList.toggle('poor', game.points < RULES.hintCost);
+    $('wares').replaceChildren(...DECOR.map(d => {
+      const own = bag.own.includes(d.id), b = button('', () => buy(d)), cv = document.createElement('canvas'), name = document.createElement('b'), price = document.createElement('span'); cv.width = cv.height = 220;
+      const c = cv.getContext('2d'); c.scale(2, 2); c.translate(55, 54); d.draw(c, 1); name.textContent = d.name; price.textContent = own ? 'Yours' : plural(d.price, 'point');
+      b.append(cv, name, price); b.className = own ? 'own' : game.points < d.price ? 'poor' : ''; b.dataset.ware = d.id; return b;
+    }));
+    show('shop');
+  }
+  const short = n => { beep([190], 0, 'sine', .07); toast(`You need ${plural(n, 'more point')}.`); };
+  function buy(d) {
+    if (bag.own.includes(d.id)) return toast(`${d.name} is already on your shelf.`);
+    if (game.points < d.price) return short(d.price - game.points);
+    bag.own.push(d.id); for (const o of DECOR) if (d.kind && o.kind === d.kind && o !== d && !bag.off.includes(o.id)) bag.off.push(o.id); bag.off = bag.off.filter(id => id !== d.id);
+    game.points -= d.price; save(); beep([523, 784, 1047], .07); const at = $('shop').scrollTop; openShop(); $('shop').scrollTop = at; $('wares').querySelector(`[data-ware="${d.id}"]`).focus({ preventScroll: true }); toast(`${d.name}: it's on your shelf now.`);
+  }
+  function openShelf(from) { shelfFrom = from; show('shelf'); $('shelf').scrollTop = 0; $('label').textContent = ''; paintShelf(); paintDecor(); $('fromShelf').focus({ preventScroll: true }); }
+  function paintShelf() {
+    clearTimeout(shelfTimer); if ($('shelf').hidden) return;
+    const big = tall() > wide() * 1.05, [w, h] = shelfSize(big), cv = $('cabinet'), k = Math.min(2, Math.max(1, devicePixelRatio || 1)) * 1.1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.style.setProperty('--shape', w / h); }
+    const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); shelfCells = drawShelf(c, big, bag, calm ? 1 : performance.now() / 1000);
+    if (!calm && ['lights', 'sparkle', 'disco'].some(id => bag.own.includes(id) && !bag.off.includes(id))) shelfTimer = setTimeout(paintShelf, 90);
+  }
+  function paintDecor() {
+    const won = PRIZES.filter(p => bag.won[p.id]).length; $('shelfCount').textContent = `${won} of ${PRIZES.length} trophies`;
+    if (!$('label').textContent) $('label').textContent = won ? 'Tap a trophy to see what it is.' : 'Win a prize egg, then find the trophy in the next level.';
+    $('decor').replaceChildren(...bag.own.map(id => { const d = decorById(id), b = button(d.name, () => { const off = bag.off.includes(id); bag.off = off ? bag.off.filter(x => x !== id) : [...bag.off, id]; if (off && d.kind) for (const o of DECOR) if (o.kind === d.kind && o !== d && !bag.off.includes(o.id)) bag.off.push(o.id); keep(); beep([660], 0); paintDecor(); paintShelf(); [...$('decor').children].find(x => x.textContent === d.name).focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', !bag.off.includes(id)); return b; }));
+    $('decor').hidden = !bag.own.length;
+  }
+  $('cabinet').addEventListener('click', e => {
+    const cv = $('cabinet'), k = shelfSize(tall() > wide() * 1.05)[0] / cv.offsetWidth, x = e.offsetX * k, y = e.offsetY * k, hit = shelfCells.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h); if (!hit) return;
+    const n = bag.won[hit.prize.id] || 0, where = PRIZE_SETS.find(s => s[0] === hit.prize.place)[1]; beep([n ? 784 : 330], 0);
+    $('label').textContent = n ? `${upper(bare(hit.prize))}, ${METALS[Math.min(3, n) - 1][0].toLowerCase()}. Found ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.${n < 3 ? ` Find it again for ${METALS[n][0].toLowerCase()}.` : ''}` : bag.waiting.includes(hit.prize.id) ? 'You won this one. It is waiting for you to find it in a level.' : `Not found yet. Win it in a prize egg: ${where}.`;
+  });
+  $('buyHint').addEventListener('click', () => { if (game.points < RULES.hintCost) return short(RULES.hintCost - game.points); game.points -= RULES.hintCost; game.hints++; save(); beep([660, 880], .1, 'sine', .1); const at = $('shop').scrollTop; openShop(); $('shop').scrollTop = at; toast(`You have ${plural(game.hints, 'hint')}.`); });
+  $('toShop').addEventListener('click', () => { openShop(); $('shop').scrollTop = 0; $('fromShop').focus({ preventScroll: true }); });
+  const backToResult = () => { show('done'); $('next').focus({ preventScroll: true }); };
+  $('fromShop').addEventListener('click', backToResult);
+  $('shopShelf').addEventListener('click', () => openShelf('shop'));
+  $('toShelf').addEventListener('click', () => openShelf('done'));
+  $('titleShelf').addEventListener('click', () => openShelf('title'));
+  $('fromShelf').addEventListener('click', () => { if (shelfFrom === 'shop') openShop(); else if (shelfFrom === 'title') show('title'); else backToResult(); });
   // The flashlight follows a mouse. On a touch screen only a drag moves it, so it holds still for a tap.
   let press = null, dragged = false;
   cFx.addEventListener('pointerdown', e => { if (!e.isPrimary) return; press = { x: e.clientX, y: e.clientY }; dragged = false; });
@@ -840,15 +942,16 @@
       const turned = (wide() > tall()) !== (yard.W > yard.H);
       const loose = phone() && Math.abs(newSize()[0] / yard.W - 1) > .03; // going full screen changes the shape a little
       if ((turned || (loose && (!game || game.used < 4))) && !foundCount() && (!game || game.phase === 'hunt')) start(yard.seed, yard.spec);
-      fit(); if (playing) { showHud(); save(); }
+      fit(); paintShelf(); if (playing) { showHud(); save(); }
     }, 150);
   };
   addEventListener('resize', resized); if (window.visualViewport) visualViewport.addEventListener('resize', resized);
 
-  games = read(SAVE) || {}; prefs = { ...prefs, ...read(PREFS) }; if (!SCENES[prefs.place]) prefs.place = 'backyard'; if (!EGG_LEVELS[prefs.eggs]) prefs.eggs = 2; place = prefs.place;
+  games = read(SAVE) || {}; openBag(); prefs = { ...prefs, ...read(PREFS) }; if (!SCENES[prefs.place]) prefs.place = 'backyard'; if (!EGG_LEVELS[prefs.eggs]) prefs.eggs = 2; place = prefs.place;
   turnPage(); $('turn').hidden = !side; $('tip').hidden = !needsTip(); document.documentElement.classList.toggle('swipe', needsTip());
   openTitle(false);
   { const asked = /^#yard-(\d+)$/.exec(location.hash); if (asked) { start(+asked[1]); fit(); } }
+  if (document.fonts) document.fonts.load('800 20px Grandstander').then(f => { if (f.length && scene.signs) fit(); }).catch(() => {}); // redraw the store's signs once their lettering has arrived
   requestAnimationFrame(t => { last = t; frame(t); });
-  window.eggHunt = { get game() { return game; }, levelFor, stepFor, stepOf, BONUS, get yard() { return yard; }, get view() { return view; }, get playing() { return playing; }, drawYard, buildYard, look };
+  window.eggHunt = { get bag() { return bag; }, get game() { return game; }, levelFor, stepFor, stepOf, BONUS, get yard() { return yard; }, get view() { return view; }, get playing() { return playing; }, drawYard, buildYard, look };
 })();
