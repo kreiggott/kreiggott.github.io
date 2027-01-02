@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SAVE = 'easter-egg-hunt-6', PREFS = 'easter-egg-options';
+  const LAYOUT = 2; // raise this when the same seed would hide the eggs elsewhere: a saved game then keeps its level and points but gets fresh eggs
 
   // ---------- Rules. Change the numbers here to tune the game. ----------
   const RULES = { eggs: 12, freeHints: 2, hintCost: 1, win: 1, bonusWin: 2, guess: 1, wrongTap: 1 };
@@ -11,6 +12,8 @@
   // winning it quickly with no hints, and back down by `ease` after a level that went badly. Easy games stay at 0.
   const PACE = { climb: .25, ease: .5, top: 10 };
   const EGG_LEVELS = [['Easiest', 0], ['Easy', 2.5], ['Medium', 5], ['Hard', 7.5], ['Hardest', 10]]; // the choices in Freeplay
+  // Egg sizes, largest first. Every level mixes about three of them: the larger ones when it is easy, the smaller ones when it is hard.
+  const SIZES = [1.4, 1.2, 1, .84, .7];
   const lerp = (a, b, t) => a + (b - a) * t;
 
   // After this many normal levels comes one bonus level. Each place has its own list, played in order,
@@ -178,23 +181,25 @@
   }
   function hideEggs(r, objects, layers, W, H, topEdge, spec) {
     const lv = levelFor(spec), { h } = spec;
-    const eggs = [], used = new Map();
-    const allSpots = r.shuffle(objects.flatMap(obj => obj.spots.map(spot => ({ obj, spot }))));
-    for (const perObject of [1, 2, 3]) for (const { obj, spot } of allSpots) {
+    const eggs = [], used = new Map(), least = spec.least || 0;
+    // Objects take turns in a random order, whatever number of places they have, so no object is a sure thing.
+    const order = [1, 2, 3].flatMap(perObject => r.shuffle([...objects]).flatMap(obj => r.shuffle([...obj.spots]).map(spot => ({ obj, spot, perObject }))));
+    const sizeFor = spot => Math.max(least, Math.min(spot.big || 9, SIZES[Math.min(4, Math.max(0, Math.round(lerp(.5, 3.3, h / 10) + r.range(-1.2, 1.2))))]));
+    for (const { obj, spot, perObject } of order) {
       if (eggs.length >= RULES.eggs) return eggs;
       if ((used.get(obj) || 0) >= perObject || eggs.some(e => e.spot === spot)) continue;
-      const s = obj.s * 1.02, goal = r.range(lv.show[0] + .03, lv.show[1] - .05);
-      const egg = { s, tilt: spot.tilt * obj.flip, spot };
-      const bx = obj.x + spot.x * obj.s * obj.flip, by = obj.y + spot.y * obj.s - EGG.h / 2 * s;
+      const size = sizeFor(spot), s = obj.s * 1.02 * size, goal = r.range(lv.show[0] + .03, lv.show[1] - .05);
+      const egg = { s, size, tilt: spot.tilt * obj.flip, spot };
+      const bx = obj.x + spot.x * obj.s * obj.flip, by = obj.y + spot.y * obj.s - (spot.mid ? 0 : EGG.h / 2 * s);
       egg.depth = spot.dz === undefined ? obj.y + spot.y * obj.s : obj.y + spot.dz * .0009;
       let found = null;
       // Slide the egg out of its hiding place until enough of it shows.
-      for (let d = 0; d <= spot.max; d += 2) {
+      for (let d = 0, far = spot.max * Math.max(1, size); d <= far; d += 2) {
         egg.x = bx + spot.dx * d * obj.s * obj.flip; egg.y = by + spot.dy * d * obj.s;
         const v = look(egg, layers, W, H, topEdge);
         if (v.share >= goal) { if (v.share <= lv.show[1]) found = v; break; }
       }
-      if (!found || eggs.some(e => Math.hypot(e.x - egg.x, e.y - egg.y) < 85 * s)) continue;
+      if (!found || eggs.some(e => Math.hypot(e.x - egg.x, e.y - egg.y) < 42 * (e.s + s))) continue;
       if (r.chance(lv.match)) egg.look = matchLook(r, spot.match || obj.match);
       else { // easy yards avoid the hiding place's colors, and the lawn's
         const clash = h < 3 ? [...obj.tones, ...scene.avoid] : [];
@@ -209,6 +214,7 @@
   const fresh = () => ({ h: 0, step: -1, place });
   function buildYard(seed, W, H, spec = fresh(), topEdge = hudEdge(W, H)) {
     scene = SCENES[spec.place];
+    if (!spec.least) spec = { ...spec, least: Math.min(innerWidth / W, innerHeight / H) < .7 ? SIZES[3] : SIZES[4] }; // no tiny eggs on a small screen
     const wx = levelFor(spec), weather = wx.base;
     let best = null;
     for (let t = 0; t < 4; t++) {
@@ -684,7 +690,7 @@
     for (const [w, col] of [[17, inkOf(straw)], [11, straw]]) { c.beginPath(); c.ellipse(0, -108, 108, 128, 0, Math.PI, 0); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
     const eggs = yard.eggs.filter(e => e.found), low = Math.min(eggs.length, 5), top = Math.min(4, Math.max(0, eggs.length - 8)); let i = 0;
     const rows = [[top, -142], [Math.max(0, eggs.length - top - low), -118], [low, -94]];
-    for (const [n, y] of rows) for (let k = 0; k < n && i < eggs.length; k++, i++) { c.save(); c.translate((k - (n - 1) / 2) * 42, y + r.range(-5, 5)); c.rotate(r.range(-.4, .4)); c.scale(1.1, 1.1); drawEgg(c, eggs[i].look); c.restore(); }
+    for (const [n, y] of rows) for (let k = 0; k < n && i < eggs.length; k++, i++) { c.save(); c.translate((k - (n - 1) / 2) * 42, y + r.range(-5, 5)); c.rotate(r.range(-.4, .4)); c.scale(1.1 * Math.sqrt(eggs[i].size), 1.1 * Math.sqrt(eggs[i].size)); drawEgg(c, eggs[i].look); c.restore(); }
     for (let k = 0; k < 46; k++) blade(c, r.range(-106, 106), -72, r.range(10, 26), r.range(-12, 12), 8, r.pick(['#69b845', '#86cb55', '#4fa33e']));
     shape(c, straw, p => { p.moveTo(-120, -82); p.lineTo(-90, 0); p.quadraticCurveTo(0, 12, 90, 0); p.lineTo(120, -82); p.closePath(); }, () => {
       for (let y = 0, j = 0; y < 90; y += 15, j++) for (let x = -130 + (j % 2) * 15; x < 130; x += 30) { c.beginPath(); c.roundRect(x, -84 + y, 28, 13, 5); c.fillStyle = (x + j) % 4 ? light(straw, .22) : light(straw, .1); c.fill(); }
@@ -717,7 +723,7 @@
   const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* it still works until the page closes */ } };
   function save() { // Freeplay is not kept
     if (!game || game.free) return;
-    games[game.place] = JSON.parse(JSON.stringify({ game, seed: yard.seed, size: [yard.W, yard.H], spec: yard.spec, topEdge: yard.topEdge, found: yard.eggs.map(e => e.found) })); write(SAVE, games);
+    games[game.place] = JSON.parse(JSON.stringify({ layout: LAYOUT, game, seed: yard.seed, size: [yard.W, yard.H], spec: yard.spec, topEdge: yard.topEdge, found: yard.eggs.map(e => e.found) })); write(SAVE, games);
   }
   const pickedUp = old => old.game.phase === 'result' && old.game.picked >= 0; // that level is finished, so the next one is up
   function resume() {
@@ -725,8 +731,9 @@
     try {
       game = JSON.parse(JSON.stringify(old.game)); game.timer = prefs.timer; game.hide = prefs.hide;
       const eased = prefs.easy && !game.easy; game.easy = prefs.easy; if (eased) game.h = game.nextH = 0;
-      if (pickedUp(old)) { game.level++; game.h = game.nextH; return nextYard(); }
-      if (eased && game.phase === 'hunt' && (old.spec.h > 0 || old.spec.step >= 0)) return nextYard(); // swap the hard level for an easy one
+      const stale = (old.layout || 1) !== LAYOUT;
+      if (pickedUp(old) || (stale && game.phase === 'result')) { game.level++; game.h = game.nextH; return nextYard(); }
+      if (eased && game.phase === 'hunt' && (old.spec.h > 0 || old.spec.step >= 0) || stale) return nextYard(); // swap the hard level for an easy one
       start(old.seed, old.spec, old.size, old.topEdge);
       if (yard.eggs.length !== old.found.length) return nextYard();
       yard.eggs.forEach((e, i) => { e.found = old.found[i]; });

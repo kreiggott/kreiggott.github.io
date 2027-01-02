@@ -7,6 +7,12 @@
   const FLOWERS = ['#f26d9b', '#ffffff', '#ffb52e', '#b678e0', '#ff7350'];
   const LEAF = ['#4b9a3e', '#6bb544', '#3b8442'];
   const behind = (x, y, go, max = 90, tilt = 0) => ({ x, y, dx: go, dy: 0, max, tilt });
+  // More ways to hide. `sides` puts eggs on the ground behind an object, left and right, some further back than others.
+  const sides = (r, x, max = 60, x2 = x) => [-1, -1, 1, 1].map(s => behind(s < 0 ? -x : x2, -r.range(8, 32), s, max, s * r.range(.05, .55)));
+  // `peek` starts with the egg's middle at x, y and slides it out at an angle (0 is right, -90 is up).
+  const peek = (x, y, a, dz, max = 70, tilt = 0, match) => ({ x, y, mid: true, dz, dx: Math.cos(a * Math.PI / 180), dy: Math.sin(a * Math.PI / 180), max, tilt, match });
+  const times = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+  const upTo = (big, spot) => ({ ...spot, big }); // the largest egg that fits there
   const over = (x, y, max = 24, tilt = 0) => ({ x, y, dx: 0, dy: -1, max, tilt });            // on the floor, showing above the object
   const inside = (x, y, dz, max = 50, tilt = 0, match) => ({ x, y, dz, dx: 0, dy: -1, max, tilt, match });
   const beside = (x, y, dz, go, max = 60, tilt = 0, match) => ({ x, y, dz, dx: go, dy: 0, max, tilt, match }); // slides out sideways inside the object
@@ -34,7 +40,9 @@
           for (const s of [-1, 1]) box(c, col, s < 0 ? -w - 32 : w - 2, -96, 34, 88, 15, () => { oval(c, s < 0 ? -w - 18 : w + 12, -92, 14, 10, light(col, .28)); c.fillStyle = dark(col, .18); c.fillRect(s < 0 ? -w - 8 : w + 22, -80, 12, 90); });
         } },
       ],
-      spots: [...Array.from({ length: seats }, (_, i) => inside(-w + (i + .5) * sw + r.range(-16, 16), -48, .1, 54, r.range(-.5, .5))), ...pillows.map(p => beside(p.x, -60, .1, p.x < 0 ? 1 : -1, 50, r.range(-.3, .3), [other, light(other, .45), dark(other, .2), dots ? 'soil' : 'planks'])), behind(-w - 20, -16, -1, 60, -.3), behind(w + 20, -16, 1, 60, .3)],
+      spots: [...times(seats * 2, i => inside(-w + (Math.floor(i / 2) + .5) * sw + r.range(-30, 30), -48, .1, 54, r.range(-.6, .6))),
+        ...pillows.flatMap(p => [-1, 1].map(s => beside(p.x, -60, .1, s, 50, r.range(-.4, .4), [other, light(other, .45), dark(other, .2), dots ? 'soil' : 'planks']))),
+        ...sides(r, w + 18), ...times(seats, () => peek(r.range(-.9, .9) * w, -122, -90, -.1, 70, r.range(-.5, .5)))], // the last ones peek over the back
     };
   }
 
@@ -63,7 +71,7 @@
             for (const x of [-88, 77]) box(c, wood, x, -298, 11, 298, 2, () => { c.fillStyle = light(wood, .25); c.fillRect(x, -298, 4, 300); });
           } },
         ],
-        spots: [...shelves.map(s => beside(s.side < 0 ? s.a - 22 : s.a + s.gap + 22, s.y, .1, -s.side, 60, r.range(-.15, .15))), behind(74, -14, 1, 60, .25), behind(-74, -14, -1, 60, -.25)],
+        spots: [...shelves.flatMap(s => [-1, 1].map(k => upTo(1, beside(k < 0 ? s.a - 22 : s.a + s.gap + 22, s.y, .1, -k, 60, r.range(-.2, .2))))), ...sides(r, 72)],
       };
     },
 
@@ -92,7 +100,7 @@
             c.restore();
           } },
         ],
-        spots: [inside(r.range(-24, 24), -22, .1, 60, r.range(-.5, .5)), beside(-62 * flip, -212, .1, flip, 50), beside(66 * flip, -212, .1, flip, 46), behind(108, -16, 1, 60, .25), behind(-108, -16, -1, 60, -.25)],
+        spots: [...times(2, i => inside(i ? r.range(4, 40) : r.range(-40, -4), -22, .1, 60, r.range(-.7, .7))), ...[-1, 1].flatMap(k => [beside(-62 * flip, -212, .1, k, 50, r.range(-.2, .2)), beside(66 * flip, -212, .1, k, 46, r.range(-.2, .2)), beside(16 * flip, -212, .1, k, 40, r.range(-.3, .3))]), ...sides(r, 106)],
       };
     },
 
@@ -112,7 +120,7 @@
             bookRow(c, q, -99, -62, -10, 38); box(c, '#4a5052', 22, -32, 58, 21, 4); oval(c, 70, -21, 3, 3, on ? '#7cff8a' : '#2a2f31');
           } },
         ],
-        spots: [beside(-74, -62, .1, -1, 50, -.15), beside(74, -62, .1, 1, 50, .15), { x: -46, y: -10, dz: .1, dx: 1, dy: 0, max: 40, tilt: .9 }, behind(96, -14, 1, 60, .25)],
+        spots: [...[-1, 1].map(k => beside(k * 74, -62, .1, k, 50, k * r.range(0, .4))), upTo(.9, { x: -46, y: -10, dz: .1, dx: 1, dy: 0, max: 40, tilt: r.range(.6, 1.2) }), ...[-1, 1].map(k => upTo(.9, beside(51 + k * 8, -10, .1, k, 40, k * r.range(.5, 1.2)))), ...sides(r, 94)],
       };
     },
 
@@ -129,7 +137,7 @@
             strokeLine(c, [[-39, -56], [39, -56]], dark(clay, .3), 3);
           } },
         ],
-        spots: [inside(r.range(-18, 18), -62, .1, 70, r.range(-.4, .4), ['#4b9a3e', '#8fd06a', '#2f6f38', 'foliage']), behind(-16, -14, -1, 60, -.3), behind(16, -14, 1, 60, .3)],
+        spots: [...times(2, () => inside(r.range(-26, 26), -62, .1, 70, r.range(-.5, .5), ['#4b9a3e', '#8fd06a', '#2f6f38', 'foliage'])), ...times(4, () => peek(r.range(-70, 70), -r.range(110, 165), r.range(-180, 0), -.1, 70, r.range(-.6, .6), ['#4b9a3e', '#8fd06a', '#2f6f38', 'foliage'])), ...sides(r, 15)],
       };
     },
 
@@ -158,7 +166,7 @@
             const mx = -62 * side; c.beginPath(); c.arc(mx + 15, -80, 8, -1.5, 1.5); c.strokeStyle = '#8d9496'; c.lineWidth = 5; c.stroke(); box(c, '#fff8e6', mx - 14, -94, 28, 27, 5); oval(c, mx, -93, 12, 3.5, '#6a4730', 2);
           } },
         ],
-        spots: [beside(44 * side, -66, .1, -side, 70, r.range(-.2, .2)), { x: r.range(-60, 60), y: -24, dz: .1, dx: 0, dy: 1, max: 22, tilt: r.range(-.3, .3) }, { x: r.range(-60, 60), y: -26, dz: .1, dx: 0, dy: 1, max: 22, tilt: 1 }],
+        spots: [...[-1, 1].flatMap(k => [beside(44 * side, -66, .1, k, 70, r.range(-.3, .3)), beside(-62 * side, -66, .1, k, 50, r.range(-.3, .3))]), ...times(3, i => ({ x: -58 + i * 58 + r.range(-22, 22), y: -r.range(20, 28), dz: .1, dx: 0, dy: 1, max: 22, tilt: r.range(-1.2, 1.2) })), ...sides(r, 100)],
       };
     },
 
@@ -175,7 +183,7 @@
           } },
           { dz: .3, box: [-95, -84, 95, 8], draw(c) { const q = makeRng(s1); box(c, col, -76, -66, 152, 64, 5, () => { for (let y = -44; y < 0; y += 21) strokeLine(c, [[-80, y], [80, y]], dark(col, .25), 2.6); }); box(c, trim, -80, -74, 160, 13, 4); for (const x of [-58, 0, 58]) { c.save(); c.translate(x, -32); c.rotate(q.range(-.2, .2)); const s = 13; shape(c, trim, p => { for (let i = 0; i < 10; i++) { const a = i * TAU / 10 - 1.57, k = i % 2 ? s * .48 : s; i ? p.lineTo(Math.cos(a) * k, Math.sin(a) * k) : p.moveTo(Math.cos(a) * k, Math.sin(a) * k); } p.closePath(); }, null, 2.2); c.restore(); } } },
         ],
-        spots: [inside(r.range(-12, 8), -58, .1, 60, r.range(-.5, .5)), inside(r.pick([-58, 62]), -58, .1, 60, r.range(-.5, .5)), behind(-64, -12, -1, 60, -.3), behind(64, -12, 1, 60, .3)],
+        spots: [...times(4, i => inside(-54 + i * 36 + r.range(-12, 12), -58, .1, 60, r.range(-.6, .6))), ...sides(r, 64), ...times(2, () => peek(r.range(-62, 62), -104, -90, -.1, 70, r.range(-.5, .5)))],
       };
     },
 
@@ -188,7 +196,7 @@
           { dz: 0, box: [-70, -140, 70, -30], draw(c) { oval(c, 0, -56, 46, 12, dark(wick, .55), 3); strokeLine(c, [[10, -60], [44, -128]], '#a8b0b0', 5); strokeLine(c, [[-4, -60], [-38, -124]], '#a8b0b0', 5); oval(c, 44, -128, 5, 5, '#e0503f', 2); oval(c, -38, -124, 5, 5, '#e0503f', 2); ball(c, -20, -72, 21, cols[0]); ball(c, 22, -74, 20, cols[1]); } },
           { dz: .3, box: [-70, -90, 70, 8], draw(c) { ball(c, 4, -58, 17, cols[2]); shape(c, wick, p => { p.moveTo(-50, -56); p.lineTo(-40, 0); p.quadraticCurveTo(0, 8, 40, 0); p.lineTo(50, -56); p.closePath(); }, () => { for (let y = 0, j = 0; y < 60; y += 11, j++) for (let x = -56 + (j % 2) * 9; x < 56; x += 18) { c.fillStyle = light(wick, j % 2 ? .28 : .16); c.beginPath(); c.roundRect(x, -54 + y, 16, 9, 4); c.fill(); } }); box(c, light(wick, .15), -54, -62, 108, 10, 5); } },
         ],
-        spots: [inside(r.pick([-30, 32]), -46, .1, 56, r.range(-.5, .5), [cols[0], light(cols[0], .35), dark(cols[0], .25), 'waves']), behind(-22, -12, -1, 60, -.3), behind(22, -12, 1, 60, .3)],
+        spots: [...times(3, i => inside(-28 + i * 28 + r.range(-10, 10), -46, .1, 56, r.range(-.6, .6), [cols[0], light(cols[0], .35), dark(cols[0], .25), 'waves'])), ...sides(r, 22)],
       };
     },
 
@@ -197,7 +205,7 @@
       return {
         hw: 56, hd: 18, top: 62, shade: [60, 12], tones: ['teal', 'plum', 'rose'], match: [col, light(col, .25), dark(col, .22), 'planks'],
         layers: [{ dz: 0, box: [-65, -72, 65, 8], draw(c) { shape(c, col, p => { p.moveTo(-48, -52); p.bezierCurveTo(-66, -40, -62, 0, -42, 2); p.quadraticCurveTo(0, 9, 42, 2); p.bezierCurveTo(62, 0, 66, -40, 48, -52); p.quadraticCurveTo(0, -66, -48, -52); }, () => { for (let i = -3; i < 4; i++) { c.beginPath(); c.moveTo(i * 11, -56); c.quadraticCurveTo(i * 21, -26, i * 13, 6); c.strokeStyle = i % 2 ? light(col, .3) : dark(col, .25); c.lineWidth = 3.4; c.stroke(); } }); shape(c, light(col, .18), p => p.ellipse(0, -52, 47, 11, 0, 0, TAU)); oval(c, 0, -53, 6, 3, dark(col, .2)); } }],
-        spots: [behind(-20, -12, -1, 60, -.35), behind(20, -12, 1, 60, .35), over(r.range(-16, 16), -14, 30, r.range(-.3, .3))],
+        spots: [...sides(r, 20), ...times(3, i => over(-26 + i * 26 + r.range(-10, 10), -r.range(8, 22), 34, r.range(-.5, .5)))],
       };
     },
 
@@ -214,7 +222,7 @@
             for (const x of [-46, 37]) box(c, wood, x, -72, 9, 74, 2); box(c, wood, -50, -78, 100, 26, 3, () => { c.fillStyle = light(wood, .2); c.fillRect(-50, -78, 100, 5); }); oval(c, 0, -63, 5, 5, '#ffd23f', 2);
           } },
         ],
-        spots: [beside(16 * side, -82, .1, -side, 46, r.range(-.2, .2)), { x: r.range(-12, 12), y: -24, dz: .1, dx: 0, dy: 1, max: 22, tilt: r.range(-.4, .4) }, behind(24, -12, 1, 60, .3)],
+        spots: [...[-1, 1].map(k => beside(16 * side, -82, .1, k, 46, r.range(-.3, .3))), ...times(2, () => ({ x: r.range(-20, 20), y: -24, dz: .1, dx: 0, dy: 1, max: 22, tilt: r.range(-1.2, 1.2) })), ...sides(r, 24)],
       };
     },
 
@@ -229,7 +237,7 @@
           shape(c, bow, p => { p.moveTo(0, -56); p.lineTo(-18, -64); p.lineTo(-18, -48); p.closePath(); p.moveTo(0, -56); p.lineTo(18, -64); p.lineTo(18, -48); p.closePath(); }, null, 2.6);
           for (const s of [-1, 1]) shape(c, col, p => p.ellipse(s * 28, -9, 18, 14, 0, 0, TAU), () => oval(c, s * 29, -8, 9, 7, inner));
         } }],
-        spots: [behind(-14, -12, -1, 60, -.3), behind(14, -12, 1, 60, .3)],
+        spots: [...sides(r, 14), peek(r.range(-5, 5), -84, -90, -.1, 60, r.range(-.3, .3))],
       };
     },
 
@@ -244,7 +252,7 @@
           shape(c, col, p => p.ellipse(-46, -30, 26, 22, 0, 0, TAU), () => { for (const x of [-54, -46, -38]) strokeLine(c, [[x, -54], [x, -44]], st, 4); oval(c, -46, -20, 12, 8, light(col, .5)); });
           for (const s of [-1, 1]) { c.beginPath(); c.arc(-46 + s * 11, -32, 5, .2, 2.9); c.strokeStyle = '#2b2422'; c.lineWidth = 2.6; c.stroke(); strokeLine(c, [[-46 + s * 14, -22], [-46 + s * 32, -25]], '#2b2422', 1.5); } oval(c, -46, -24, 3.4, 2.4, '#e07a8a');
         } }],
-        spots: [over(r.range(0, 30), -16, 28, r.range(-.4, .4)), behind(40, -12, 1, 60, .35)],
+        spots: [...times(3, i => over(-12 + i * 24 + r.range(-9, 9), -r.range(10, 22), 32, r.range(-.6, .6))), ...sides(r, 44, 60, 40)],
       };
     },
 
@@ -253,7 +261,7 @@
       return {
         hw: 46, hd: 13, top: 40, shade: [50, 9], tones: ['teal', 'rose', 'mustard', 'plum'], match: [col, b, dark(col, .2), way ? 'boards' : 'soil'],
         layers: [{ dz: 0, box: [-60, -56, 60, 10], draw(c) { shape(c, col, p => { p.moveTo(-52, 2); p.quadraticCurveTo(-46, -18, -50, -38); p.quadraticCurveTo(0, -50, 50, -38); p.quadraticCurveTo(46, -18, 52, 2); p.quadraticCurveTo(0, 10, -52, 2); }, () => { if (way === 0) for (let i = 0; i < 18; i++) oval(c, -42 + (i % 6) * 17, -32 + Math.floor(i / 6) * 14, 3.6, 3.6, b); else if (way === 1) for (const y of [-30, -16, -2]) strokeLine(c, [[-60, y], [60, y]], b, 5); else { shape(c, b, p => p.ellipse(0, -19, 26, 12, 0, 0, TAU), null, 0); oval(c, 0, -19, 15, 6, col); } }); for (const [x, y] of [[-52, 3], [52, 3], [-50, -38], [50, -38]]) oval(c, x, y, 4, 4, b, 2); } }],
-        spots: [over(r.range(-22, 22), -6, 20, r.range(-.5, .5)), behind(r.pick([-22, 22]), -8, r.pick([-1, 1]), 60, .3)],
+        spots: [...times(3, i => over(-28 + i * 28 + r.range(-9, 9), -r.range(4, 14), 26, r.range(-.6, .6))), ...sides(r, 24)],
       };
     },
 
@@ -262,7 +270,7 @@
       return {
         hw: 42, hd: 13, top: 62, shade: [46, 9], tones: ['navy', 'brick', 'cream'], match: [cols[1], '#fff8e6', cols[2], 'boards'],
         layers: [{ dz: 0, box: [-58, -76, 58, 8], draw(c) { const q = makeRng(s1); cols.forEach((col, i) => { const w = 84 - i * 7, x = -w / 2 + q.range(-6, 6), y = -15 - i * 15; box(c, '#fff8e6', x + 3, y + 2, w - 3, 11, 1); shape(c, col, p => { p.moveTo(x + w, y); p.lineTo(x, y); p.quadraticCurveTo(x - 7, y + 7, x, y + 15); p.lineTo(x + w, y + 15); p.lineTo(x + w, y + 11); p.lineTo(x + 5, y + 11); p.lineTo(x + 5, y + 4); p.lineTo(x + w, y + 4); p.closePath(); }, null, 2.4); }); } }],
-        spots: [over(r.range(-10, 10), -8, 34, r.range(-.3, .3)), behind(-12, -10, -1, 60, -.3), behind(12, -10, 1, 60, .3)],
+        spots: [...times(3, i => over(-18 + i * 18 + r.range(-7, 7), -r.range(4, 16), 38, r.range(-.5, .5))), ...sides(r, 13)],
       };
     },
 
@@ -272,7 +280,7 @@
       return {
         noFlip: true, hw: 44, hd: 11, top: 68, shade: [46, 8], tones: ['mustard', 'rose', 'navy'], match: ['#f0cf96', cols[0], cols[1], 'checks'],
         layers: [{ dz: 0, box: [-60, -76, 60, 6], draw(c) { if (stack) { block(c, -19, 2, cols[0], abc[0]); block(c, 19, 2, cols[1], abc[1]); block(c, 1, -33, cols[2], abc[2]); } else [-37, 0, 37].forEach((x, i) => block(c, x, 2, cols[i], abc[i])); } }],
-        spots: [behind(-14, -8, -1, 60, -.3), behind(14, -8, 1, 60, .3), over(r.range(-12, 12), -6, 46, r.range(-.3, .3))],
+        spots: [...sides(r, 14), ...times(3, i => over(-26 + i * 26 + r.range(-9, 9), -r.range(4, 12), 46, r.range(-.5, .5)))],
       };
     },
 
@@ -282,7 +290,7 @@
       return {
         hw: 54, hd: 12, top: 34, shade: [56, 9], tones: ['rose', 'plum', 'cream'], match: [col, light(col, .5), dark(col, .15), 'plain'],
         layers: [{ dz: 0, box: [-65, -45, 65, 10], draw(c) { one(c, -28); one(c, 28); } }, { dz: .3, box: [-65, -45, 65, 12], draw(c) { one(c, -28, true); one(c, 28, true); } }],
-        spots: [inside(-28, 4, .1, 40, r.range(-.4, .4)), inside(28, 4, .1, 40, r.range(-.4, .4))],
+        spots: [...[-28, 28].map(x => inside(x + r.range(-4, 4), 4, .1, 40, r.range(-.5, .5))), over(r.range(-8, 8), -10, 34, r.range(-.5, .5)), ...sides(r, 32)],
       };
     },
 
@@ -294,7 +302,7 @@
           { dz: 0, box: [-75, -66, 75, 6], draw(c) { shape(c, dark(col, .2), p => { p.moveTo(-50, -4); p.bezierCurveTo(-50, -40, -20, -62, 4, -44); p.bezierCurveTo(30, -60, 58, -36, 54, -4); p.closePath(); }, () => { for (let x = -50; x < 60; x += 17) strokeLine(c, [[x, -60], [x + 9, 0]], dark(b, .2), 5); }); } },
           { dz: .3, box: [-80, -50, 80, 10], draw(c) { shape(c, col, p => { p.moveTo(-64, 4); p.bezierCurveTo(-66, -20, -44, -34, -28, -20); p.bezierCurveTo(-10, -42, 12, -32, 20, -18); p.bezierCurveTo(40, -36, 70, -16, 64, 4); p.quadraticCurveTo(30, 10, 0, 4); p.quadraticCurveTo(-34, 10, -64, 4); }, () => { for (let x = -70; x < 80; x += 17) { c.beginPath(); c.moveTo(x, -45); c.quadraticCurveTo(x + 13, -18, x, 12); c.strokeStyle = b; c.lineWidth = 6; c.stroke(); } strokeLine(c, [[-28, -20], [-20, 0]], dark(col, .35), 3); strokeLine(c, [[20, -18], [14, 2]], dark(col, .35), 3); }); } },
         ],
-        spots: [inside(r.range(-36, -14), 0, .1, 46, r.range(-.6, .6)), inside(r.range(12, 36), 0, .1, 46, r.range(-.6, .6))],
+        spots: [...times(4, i => inside(-42 + i * 28 + r.range(-10, 10), 0, .1, 46, r.range(-.8, .8))), ...times(2, () => over(r.range(-36, 36), -r.range(6, 16), 40, r.range(-.6, .6))), ...sides(r, 32)],
       };
     },
 
@@ -305,16 +313,16 @@
     },
     hat(r) {
       const col = r.pick(['#e0503f', '#3f9ad8', '#3fae8c', '#b678e0']), dots = r.chance(.5);
-      return { hw: 34, hd: 11, top: 84, shade: [36, 8], tones: ['rose', 'teal', 'mustard'], match: [col, '#ffe066', dark(col, .2), dots ? 'soil' : 'boards'], layers: [{ dz: 0, box: [-50, -105, 50, 10], draw(c) { shape(c, col, p => { p.moveTo(0, -84); p.lineTo(33, -2); p.quadraticCurveTo(0, 9, -33, -2); p.closePath(); }, () => { if (dots) for (const [x, y] of [[0, -54], [-10, -30], [12, -28], [-20, -8], [2, -8], [22, -6]]) oval(c, x, y, 5, 5, '#ffe066'); else for (const y of [-58, -34, -10]) strokeLine(c, [[-34, y + 6], [34, y - 6]], '#ffe066', 7); }); oval(c, 0, -86, 10, 10, '#fff8e6', 2.6); } }], spots: [behind(-8, -8, -1, 60, -.3), behind(8, -8, 1, 60, .3)] };
+      return { hw: 34, hd: 11, top: 84, shade: [36, 8], tones: ['rose', 'teal', 'mustard'], match: [col, '#ffe066', dark(col, .2), dots ? 'soil' : 'boards'], layers: [{ dz: 0, box: [-50, -105, 50, 10], draw(c) { shape(c, col, p => { p.moveTo(0, -84); p.lineTo(33, -2); p.quadraticCurveTo(0, 9, -33, -2); p.closePath(); }, () => { if (dots) for (const [x, y] of [[0, -54], [-10, -30], [12, -28], [-20, -8], [2, -8], [22, -6]]) oval(c, x, y, 5, 5, '#ffe066'); else for (const y of [-58, -34, -10]) strokeLine(c, [[-34, y + 6], [34, y - 6]], '#ffe066', 7); }); oval(c, 0, -86, 10, 10, '#fff8e6', 2.6); } }], spots: sides(r, 8) };
     },
     present(r) {
       const col = r.pick(FABRIC), tie = r.pick(['#ffe066', '#ffffff', '#f58fb0']), w = r.range(38, 52), h = r.range(44, 62);
-      return { hw: w + 4, hd: 15, top: h + 24, shade: [w + 6, 10], tones: ['teal', 'rose', 'plum'], match: [col, tie, dark(col, .2), 'soil'], layers: [{ dz: 0, box: [-70, -105, 70, 8], draw(c) { box(c, col, -w, -h, w * 2, h, 3, () => { for (let i = 0; i < 14; i++) oval(c, -w + 8 + (i % 5) * w * .44, -h + 24 + Math.floor(i / 5) * 15, 3, 3, light(col, .4)); }); box(c, light(col, .12), -w - 5, -h - 8, w * 2 + 10, 17, 3); c.fillStyle = tie; c.fillRect(-7, -h - 6, 14, h + 4); for (const k of [-1, 1]) shape(c, tie, p => { p.moveTo(0, -h - 8); p.bezierCurveTo(k * 10, -h - 38, k * 44, -h - 30, 0, -h - 8); }, null, 2.6); oval(c, 0, -h - 9, 6, 5, tie, 2.4); } }], spots: [behind(-w + 22, -12, -1, 60, -.3), behind(w - 22, -12, 1, 60, .3), over(r.pick([-18, 18]), -16, 46, r.range(-.3, .3))] };
+      return { hw: w + 4, hd: 15, top: h + 24, shade: [w + 6, 10], tones: ['teal', 'rose', 'plum'], match: [col, tie, dark(col, .2), 'soil'], layers: [{ dz: 0, box: [-70, -105, 70, 8], draw(c) { box(c, col, -w, -h, w * 2, h, 3, () => { for (let i = 0; i < 14; i++) oval(c, -w + 8 + (i % 5) * w * .44, -h + 24 + Math.floor(i / 5) * 15, 3, 3, light(col, .4)); }); box(c, light(col, .12), -w - 5, -h - 8, w * 2 + 10, 17, 3); c.fillStyle = tie; c.fillRect(-7, -h - 6, 14, h + 4); for (const k of [-1, 1]) shape(c, tie, p => { p.moveTo(0, -h - 8); p.bezierCurveTo(k * 10, -h - 38, k * 44, -h - 30, 0, -h - 8); }, null, 2.6); oval(c, 0, -h - 9, 6, 5, tie, 2.4); } }], spots: [...sides(r, w - 22), ...times(2, i => over((i ? 1 : -1) * r.range(10, 28), -r.range(6, 20), 50, r.range(-.5, .5)))] };
     },
 
     // Only in a flood
-    duck: r => ({ hw: 48, hd: 12, top: 74, shade: [1, 1], tones: ['mustard'], match: ['#ffd23f', '#fff0a8', '#eda52a', 'plain'], layers: [{ dz: 0, box: [-70, -90, 70, 10], draw(c) { c.translate(0, -28); PRIZES[0].draw(c); } }], spots: [behind(-10, -10, r.pick([-1, 1]), 60, .3)] }),
-    boat: r => ({ hw: 58, hd: 12, top: 84, shade: [1, 1], tones: ['cream', 'gray'], match: ['#fffdf5', '#dfe6ea', '#b9c5cc', 'planks'], layers: [{ dz: 0, box: [-70, -95, 70, 10], draw(c) { shape(c, '#fffdf5', p => poly(p, [[0, -84], [26, -26], [-26, -26]]), () => { c.fillStyle = '#dbe3e8'; fill(c, [[0, -84], [26, -26], [0, -26]]); }); shape(c, '#fffdf5', p => poly(p, [[-62, -38], [0, -24], [62, -38], [36, 2], [-36, 2]]), () => { c.fillStyle = '#dbe3e8'; fill(c, [[0, -24], [62, -38], [36, 2], [0, 2]]); }); } }], spots: [behind(-14, -10, -1, 60, -.3), behind(14, -10, 1, 60, .3)] }),
+    duck: r => ({ hw: 48, hd: 12, top: 74, shade: [1, 1], tones: ['mustard'], match: ['#ffd23f', '#fff0a8', '#eda52a', 'plain'], layers: [{ dz: 0, box: [-70, -90, 70, 10], draw(c) { c.translate(0, -28); PRIZES[0].draw(c); } }], spots: sides(r, 10) }),
+    boat: r => ({ hw: 58, hd: 12, top: 84, shade: [1, 1], tones: ['cream', 'gray'], match: ['#fffdf5', '#dfe6ea', '#b9c5cc', 'planks'], layers: [{ dz: 0, box: [-70, -95, 70, 10], draw(c) { shape(c, '#fffdf5', p => poly(p, [[0, -84], [26, -26], [-26, -26]]), () => { c.fillStyle = '#dbe3e8'; fill(c, [[0, -84], [26, -26], [0, -26]]); }); shape(c, '#fffdf5', p => poly(p, [[-62, -38], [0, -24], [62, -38], [36, 2], [-36, 2]]), () => { c.fillStyle = '#dbe3e8'; fill(c, [[0, -24], [62, -38], [36, 2], [0, 2]]); }); } }], spots: sides(r, 14) }),
   };
 
   SCENES.livingroom = {
