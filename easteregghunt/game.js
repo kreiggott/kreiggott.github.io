@@ -8,7 +8,13 @@
   const LAYOUT = 2; // raise this when the same seed would hide the eggs elsewhere: a saved game then keeps its level and points but gets fresh eggs
 
   // ---------- Rules. Change the numbers here to tune the game. ----------
-  const RULES = { eggs: 12, hintCost: 5, win: 1, bonusWin: 2, guess: 1, wrongTap: 1 };
+  const RULES = { eggs: 12, win: 1, bonusWin: 2, guess: 1, wrongTap: 1,
+    noHints: 1, timed: 1, noCount: 1, // extra for clearing a level without a hint, with the timer on, and with the egg count hidden
+    quick: 1, quickTime: 2, quickFrom: 3 }; // eggs found less than `quickTime` seconds apart: from the 3rd in a row, each one pays
+  const EASY_HINTS = 2; // free on every Easy level. Easy, like Freeplay, pays no points and has no prizes or records.
+  // What a hint costs: the first price, how much each one bought adds, and how much a level cleared without a hint takes off. Never below the first price.
+  const HINT = { first: 2, up: 2, down: 2 };
+  // On timed levels a record time doubles what the level paid. There is one record for each place.
   // Hardness runs from 0 to 10. A game starts at 0 and climbs slowly: `climb` for each level won, twice that for
   // winning it quickly with no hints, and back down by `ease` after a level that went badly. Easy games stay at 0.
   const PACE = { climb: .25, ease: .5, top: 10 };
@@ -607,12 +613,12 @@
   const clock = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
   function showHud() {
     $('num').textContent = rule().counter ? `${foundCount()}/${yard.eggs.length}` : ''; $('num').hidden = !rule().counter; $('count').classList.toggle('bare', !rule().counter);
-    $('pts').textContent = game.points; $('points').hidden = !!game.free;
+    $('pts').textContent = game.points; $('points').hidden = game.fun;
     $('time').hidden = !rule().timed; $('clock').textContent = clock(game.time); $('time').classList.toggle('low', game.time <= 15);
-    $('price').textContent = game.free ? '' : `${game.hints} left`; $('prize').hidden = !yard.trophy; if (yard.trophy) paintPrize(); $('hint').style.opacity = canHint() ? 1 : .6;
+    $('price').textContent = game.free ? '' : `${game.spare + game.hints} left`; $('prize').hidden = !yard.trophy; if (yard.trophy) paintPrize(); $('hint').style.opacity = canHint() ? 1 : .6;
     $('finish').hidden = rule().counter;
   }
-  const canHint = () => game.free || game.hints > 0;
+  const canHint = () => game.free || game.spare + game.hints > 0;
   function paintPrize() { // the trophy hiding in this level: a shadow until it is found
     const cv = $('prize').firstElementChild, c = cv.getContext('2d'), t = yard.trophy; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 96, 96);
     if (t.found) { c.translate(48, 50); c.scale(1.4, 1.4); drawTrophy(c, prizeById(t.trophy), bag.won[t.trophy]); } else ghost(c, prizeById(t.trophy), 48, 50, 1.4, '#8fa58c');
@@ -621,7 +627,7 @@
   function bump(id) { const el = $(id); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   let toastTimer;
   function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600); }
-  function addPoints(n) { if (game.free) return 0; const was = game.points; game.points = Math.max(0, was + n); return game.points - was; } // never below zero
+  function addPoints(n) { if (game.fun) return 0; const was = game.points; game.points = Math.max(0, was + n); return game.points - was; } // never below zero
 
   let tickWas = 0, saveWait = 0;
   function tick(dt) {
@@ -651,17 +657,25 @@
     if (now - lastMiss < 300 || (now - lastHit.at < 600 && Math.hypot(x - lastHit.x, y - lastHit.y) < 60 * unit)) return;
     lastMiss = now; miss(x, y);
   }
+  const floatText = (text, x, y, colour) => addFx(.9, (c, t) => { c.save(); c.scale(view.k, view.k); c.globalAlpha = 1 - t * t; c.font = `800 ${26 / view.scale}px Grandstander, sans-serif`; c.textAlign = 'center'; c.lineWidth = 6 / view.scale; c.lineJoin = 'round'; c.strokeStyle = '#1f3d2b'; c.fillStyle = colour; c.strokeText(text, x, y - (14 + 30 * t) / view.scale); c.fillText(text, x, y - (14 + 30 * t) / view.scale); c.restore(); });
   function miss(x, y) {
-    game.misses++;
+    game.misses++; if (!game.fun) { bag.clean = 0; keep(); }
     const lost = -addPoints(-RULES.wrongTap);
+    game.lost = (game.lost || 0) + lost;
     if (lost) { showHud(); bump('points'); $('say').textContent = `No egg there. ${plural(game.points, 'point')} left.`; }
     save();
-    if (lost) addFx(.9, (c, t) => { c.save(); c.scale(view.k, view.k); c.globalAlpha = 1 - t * t; c.font = `800 ${26 / view.scale}px Grandstander, sans-serif`; c.textAlign = 'center'; c.lineWidth = 6 / view.scale; c.lineJoin = 'round'; c.strokeStyle = '#1f3d2b'; c.fillStyle = '#fffef8'; c.strokeText('−1', x, y - (14 + 30 * t) / view.scale); c.fillText('−1', x, y - (14 + 30 * t) / view.scale); c.restore(); });
+    if (lost) floatText('−1', x, y, '#fffef8');
     beep([190], 0, 'sine', .07);
     addFx(.35, (c, t) => { c.save(); c.scale(view.k, view.k); c.globalAlpha = 1 - t; c.beginPath(); c.arc(x, y, 10 + 20 * t, 0, TAU); c.strokeStyle = '#fffef8'; c.lineWidth = 5 * (1 - t) + 1; c.stroke(); c.restore(); });
   }
   function collect(egg) {
     egg.found = true; effects = effects.filter(f => !f.hint);
+    game.run = game.run && game.used - game.lastAt < RULES.quickTime ? game.run + 1 : 1; game.lastAt = game.used;
+    if (rule().counter) game.shown = true; if (!rule().timed) game.untimed = true; // switched on halfway, these pay from the next level
+    if (!game.fun) { bag.clean++; bag.most.clean = Math.max(bag.most.clean, bag.clean); if (game.run >= RULES.quickFrom) bag.most.run = Math.max(bag.most.run, game.run); keep(); }
+    if (!game.fun && game.run >= RULES.quickFrom) {
+      game.quick = (game.quick || 0) + addPoints(RULES.quick); $('pts').textContent = game.points; bump('points'); floatText(`Quick! +${RULES.quick}`, egg.x, egg.y - 40 * egg.s, '#ffd23f');
+    }
     drawYard(); save();
     const n = foundCount(), won = rule().counter && n === yard.eggs.length;
     beep([523, 659, 784, 1047].map(f => f * (1 + n * .02)), .06);
@@ -680,6 +694,7 @@
   }
   function collectTrophy(t) {
     const { name } = prizeById(t.trophy); t.found = true; bag.won[t.trophy] = (bag.won[t.trophy] || 0) + 1; bag.waiting = bag.waiting.filter(id => id !== t.trophy); keep();
+    if (game.run) game.lastAt = game.used; // finding the trophy doesn't end a quick run
     drawYard(); save(); showHud(); bump('prize'); beep([659, 784, 988, 1319, 1568], .08); burst(t.x, t.y, ['#ffd23f', '#fffef8', '#ff8f3a', '#f58fb0']);
     addFx(calm ? .6 : 1.1, (c, u) => putEgg(c, t, t.x, t.y - (calm ? 0 : 50 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2)), calm ? 1 : 1 + Math.sin(Math.min(1, u * 2) * Math.PI / 2) * .9, 0, Math.min(1, (1 - u) * 3)));
     toast(`You found ${name}! It's on your prize shelf.`); $('say').textContent = `Trophy found: ${name}.`;
@@ -689,7 +704,7 @@
     if (!playing || paused || effects.some(f => f.hint)) return;
     if (!left.length) return toast('No eggs left to hint at. Press "I\'m done".');
     if (!canHint()) return toast('No hints left. The store between levels sells them.');
-    if (game.free) { /* hints cost nothing in Freeplay */ } else game.hints--;
+    if (game.free) { /* hints cost nothing in Freeplay */ } else if (game.spare > 0) game.spare--; else game.hints--;
     game.hinted++; showHud(); save();
     const e = left[Math.floor(Math.random() * left.length)], a = Math.random() * TAU, size = 120, x = e.x + Math.cos(a) * 55, y = e.y + Math.sin(a) * 55;
     beep([660, 880], .1, 'sine', .1);
@@ -700,12 +715,32 @@
     effects[effects.length - 1].hint = true;
   }
   // ---------- The end of a yard ----------
+  const seconds = s => { const t = Math.floor(s * 10) / 10; return t < 60 ? `${t.toFixed(1)} seconds` : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`; };
+  // With the timer and the hidden count both on, a record doubles their points too. With only one of them on, its point comes after the doubling.
+  function score(won) { // what the level paid, as a list of [reason, points] for the results card
+    const parts = [], pay = (why, n) => parts.push([why, addPoints(n)]), sum = () => parts.reduce((n, p) => n + p[1], 0);
+    const timed = won && game.timer && !game.untimed, unseen = won && game.hide && !game.shown, extras = () => { if (timed) pay('Timer on', RULES.timed); if (unseen) pay('Hidden egg count', RULES.noCount); };
+    if (won) {
+      pay(yard.wx.bonus ? 'Bonus level' : 'All eggs', yard.wx.bonus ? RULES.bonusWin : RULES.win);
+      if (!game.hinted) { pay('No hints', RULES.noHints); bag.price = Math.max(HINT.first, bag.price - HINT.down); }
+      if (timed && unseen) extras();
+    }
+    if (game.quick) parts.push(['Quick finds', game.quick]);
+    if (game.lost) parts.push(['Wrong taps', -game.lost]);
+    const best = bag.best[game.place];
+    if (timed && !(game.used >= best)) {
+      bag.best[game.place] = game.used; keep();
+      if (best) pay(`New record, ${seconds(game.used)}: points doubled!`, Math.max(0, sum())); else parts.push([`Time to beat next: ${seconds(game.used)}`, 0]);
+    }
+    if (timed !== unseen) extras();
+    game.parts = parts; game.gain = sum(); bag.most.points = Math.max(bag.most.points, game.gain); keep();
+  }
   function endHunt(why) { // 'all', 'time', 'done' (said so) or 'skip'
     if (game.phase !== 'hunt') return;
     playing = paused = false; $('hud').hidden = $('pause').hidden = true; $('toast').hidden = true;
     const total = yard.eggs.length, n = foundCount(), won = n === total;
     game.phase = 'result'; game.won = won; game.why = why; game.picked = -1; game.prize = nextPrize();
-    game.gain = won ? yard.wx.bonus ? RULES.bonusWin : RULES.win : 0; addPoints(game.gain);
+    if (!game.fun) score(won);
     const step = why === 'skip' ? -1 : stepFor(won, n / total, game.misses, game.hinted, game.used / total);
     game.nextH = game.free || game.easy || yard.wx.bonus ? game.h : Math.min(PACE.top, Math.max(0, game.h + step * (step > 0 ? PACE.climb : PACE.ease)));
     save();
@@ -726,15 +761,17 @@
     const r = makeRng(yard.seed + 99), keys = r.shuffle(Object.keys(scene.eggs));
     return { good: r.int(0, 1), prize: prizeById(game.prize), looks: [0, 1].map(i => makeEggLook(r, r.pick(scene.eggs[keys[i]]))) };
   }
+  const signed = n => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
   const bare = prize => prize.name.replace(/^an? /, '');
   const eggButtons = [...$('choice').children];
   function showResult() {
     effects = []; $('missed').hidden = true; drawYard();
     const total = yard.eggs.length, n = foundCount(), { looks } = choices();
     $('doneTitle').textContent = game.won ? `You found all ${total}!` : `You found ${n} of ${total}`;
-    $('choice').hidden = $('pick').hidden = !!game.free; // no points and no prize egg in Freeplay
-    if (game.free) { $('doneText').textContent = `Time: ${clock(game.used)}.`; drawBasket(); $('done').hidden = false; $('done').scrollTop = 0; return showNext(); }
-    $('doneText').textContent = game.won ? `${yard.wx.bonus ? 'Bonus level! ' : ''}+${plural(game.gain, 'point')}. You have ${game.points}.` : `No point for this level. You have ${game.points}.`;
+    $('tally').hidden = game.fun || !(game.parts || []).length; if (!game.fun) $('tally').replaceChildren(...(game.parts || []).map(([why, n]) => { const li = document.createElement('li'); li.textContent = why; li.className = n < 0 ? 'less' : /record/.test(why) ? 'best' : ''; if (n) { const b = document.createElement('b'); b.textContent = signed(n); li.append(' ', b); } return li; }));
+    $('choice').hidden = $('pick').hidden = game.fun;
+    if (game.fun) { $('doneText').textContent = `Time: ${clock(game.used)}.${game.free ? '' : ` You have ${plural(game.points, 'point')}.`}`; drawBasket(); $('done').hidden = false; $('done').scrollTop = 0; return showNext(); }
+    $('doneText').textContent = `${game.gain ? `${signed(game.gain)} ${Math.abs(game.gain) === 1 ? 'point' : 'points'} for this level` : 'No points for this level'}. You have ${game.points}.`;
     if (yard.trophy && !yard.trophy.found) $('doneText').textContent += ` The ${bare(prizeById(yard.trophy.trophy))} got away, but will hide again.`;
     $('pick').textContent = 'Pick one egg. One is plastic with a prize inside. The other is a real egg.';
     drawBasket(); eggButtons.forEach((b, i) => { b.disabled = false; b.className = ''; drawChoice(b.firstChild, looks[i], null, 0); });
@@ -749,7 +786,7 @@
   function openEggs(now) {
     const { good, prize, looks } = choices(), mine = game.picked, right = mine === good, t0 = performance.now();
     eggButtons.forEach((b, i) => { b.disabled = true; b.className = i === mine ? '' : 'other'; });
-    $('pick').textContent = right ? `You won ${prize.name}! +${RULES.guess} point. Now it hides in the next level: find it there to put it on your shelf.` : `An egg sandwich. The other egg had ${prize.name}.`;
+    $('pick').textContent = right ? `You won ${prize.name}! +${RULES.guess} point. Find it in the next level here to put it on your shelf.` : `An egg sandwich. The other egg had ${prize.name}.`;
     showNext();
     (function grow() {
       const t = performance.now() - t0, at = i => now ? 1 : Math.min(1, Math.max(0, (t - (i === mine ? 0 : 450)) / 380)), ease = u => 1 - (1 - u) ** 3;
@@ -763,6 +800,7 @@
       : game.easy ? 'Next level: just as easy.'
       : lv.bonus ? `Next is a bonus level: ${lv.name}! Win it for ${plural(RULES.bonusWin, 'point')}.`
       : `Next level: ${d > 0 ? 'a bit harder' : d < 0 ? 'a bit easier' : 'about as hard'}. Bonus level in ${plural(wait, 'level')}.`;
+    if (!game.free && !game.easy && game.timer && bag.best[game.place]) $('forecast').textContent += ` Time to beat: ${seconds(bag.best[game.place])}.`;
     $('leave').textContent = game.free ? 'Choose another level' : 'Main menu'; $('toShop').hidden = $('toShelf').hidden = !!game.free; $('after').hidden = false; $('next').focus({ preventScroll: true });
   }
   function drawBasket() {
@@ -784,14 +822,16 @@
   function start(seed, spec = fresh(), size = newSize(), topEdge) {
     yard = buildYard(seed, size[0], size[1], spec, topEdge); flutter = null; effects = []; newWeather();
   }
-  function show(...ids) { for (const id of ['title', 'hud', 'pause', 'missed', 'done', 'shop', 'shelf']) $(id).hidden = !ids.includes(id); }
+  function show(...ids) { for (const id of ['title', 'hud', 'pause', 'missed', 'done', 'shop', 'shelf', 'help']) $(id).hidden = !ids.includes(id); }
   function newGame(extra) {
     game = purse({ place, easy: prefs.easy, timer: prefs.timer, hide: prefs.hide, h: 0, level: 1, ...extra });
     nextYard(!game.free && !yard.wx.bonus && yard.spec.h === 0 && !foundCount()); // the yard behind the title is ready to use
   }
   function nextYard(keep_) { // keep_: play the yard that is already there
-    const spec = specOf(game.level, game.h), lv = levelFor(spec); if (!game.free && bag.waiting.length) { spec.trophy = bag.waiting.at(-1); keep_ = false; }
-    Object.assign(game, { misses: 0, hinted: 0, used: 0, time: lv.seconds, phase: 'hunt', picked: -1 });
+    game.fun = !!(game.free || game.easy); game.spare = game.easy && !game.free ? EASY_HINTS : 0;
+    const spec = specOf(game.level, game.h), lv = levelFor(spec); if (!game.fun) spec.trophy = bag.waiting.filter(fromHere).at(-1); if (spec.trophy) keep_ = false;
+    Object.assign(game, { misses: 0, hinted: 0, quick: 0, lost: 0, run: 0, lastAt: 0, shown: false, untimed: false, parts: [], used: 0, time: lv.seconds, phase: 'hunt', picked: -1 });
+    if (!game.fun) { bag.top[place] = Math.max(bag.top[place] || 0, game.level); keep(); }
     if (!keep_) { start(freshSeed(), spec); fit(); }
     effects = []; playing = true; paused = false; show('hud'); showHud(); drawYard(); save();
     toast(game.free ? `Freeplay: ${game.step < 0 ? 'normal level' : lv.name}` : lv.bonus ? `Level ${game.level}. Bonus: ${lv.name}!${yard.trophy ? ' Find your trophy too.' : ''}` : `Level ${game.level}${yard.trophy ? '. Your trophy is hiding here too!' : ''}`);
@@ -807,25 +847,32 @@
   }
   // Points, hints, trophies and decorations belong to the player, whichever place is being played.
   const BAG = 'easter-egg-shelf';
-  let bag = { points: 0, hints: 0, won: {}, waiting: [], own: [], off: [] };
+  let bag = { points: 0, hints: 0, price: HINT.first, won: {}, waiting: [], own: [], off: [], best: {}, top: {}, most: { run: 0, points: 0, clean: 0 }, clean: 0 };
+  // best: the record time for each place, in seconds. top: the highest level there. clean: eggs found since the last wrong tap.
   const keep = () => write(BAG, bag);
   const purse = g => Object.defineProperties(g, Object.fromEntries(['points', 'hints'].map(k => [k, { enumerable: true, configurable: true, get: () => bag[k], set: v => { bag[k] = v; keep(); } }])));
   function openBag() {
     const old = read(BAG), ids = (list, from) => Array.isArray(list) ? [...new Set(list)].filter(id => from.some(x => x.id === id)) : [];
+    for (const [id] of PRIZE_SETS) { const s = games[id], n = Math.max(s && s.game && !s.game.easy && +s.game.level || 0, old && old.top && +old.top[id] || 0); if (n) bag.top[id] = n; }
     if (!old) { bag.points = Object.values(games).reduce((n, s) => n + (s && s.game && +s.game.points || 0), 0); return; } // points from before there was a store
-    bag = { points: Math.max(0, +old.points || 0), hints: Math.max(0, +old.hints || 0), won: {}, waiting: ids(old.waiting, PRIZES), own: ids(old.own, DECOR), off: ids(old.off, DECOR) };
+    bag = { points: Math.max(0, +old.points || 0), hints: Math.max(0, +old.hints || 0), price: Math.max(HINT.first, +old.price || 0), won: {}, waiting: ids(old.waiting, PRIZES), own: ids(old.own, DECOR), off: ids(old.off, DECOR), best: {}, top: bag.top, most: { run: 0, points: 0, clean: 0 }, clean: +old.clean || 0 };
+    for (const k in bag.most) bag.most[k] = old.most && +old.most[k] || 0;
+    for (const [id] of PRIZE_SETS) if (old.best && old.best[id] > 0) bag.best[id] = +old.best[id];
     for (const p of PRIZES) if (old.won && old.won[p.id] > 0) bag.won[p.id] = +old.won[p.id];
   }
-  const pickedUp = old => old.game.phase === 'result' && old.game.picked >= 0; // that level is finished, so the next one is up
+  const fromHere = id => prizeById(id).place === place; // a place only ever hides the trophies that were won there
+  const pickedUp = old => old.game.phase === 'result' && (old.game.picked >= 0 || old.game.fun); // that level is finished, so the next one is up
   function resume() {
     const old = games[place]; if (!old) return newGame();
     try {
-      game = purse(JSON.parse(JSON.stringify(old.game))); game.timer = prefs.timer; game.hide = prefs.hide;
+      game = purse(JSON.parse(JSON.stringify(old.game))); game.timer = prefs.timer; game.hide = prefs.hide; game.run = 0;
       const eased = prefs.easy && !game.easy; game.easy = prefs.easy; if (eased) game.h = game.nextH = 0;
       const stale = (old.layout || 1) !== LAYOUT || (phone() && old.size[0] < old.size[1]); // an upright yard from before phones played sideways
       if (pickedUp(old) || (stale && game.phase === 'result')) { game.level++; game.h = game.nextH; return nextYard(); }
-      if (eased && game.phase === 'hunt' && (old.spec.h > 0 || old.spec.step >= 0) || stale) return nextYard(); // swap the hard level for an easy one
-      start(old.seed, old.spec, old.size, old.topEdge);
+      if (game.phase === 'hunt' && !!game.fun !== prefs.easy || stale) return nextYard(); // Easy was switched on or off: this level starts again
+      game.fun = !!game.fun; game.spare = game.spare || 0;
+      if (old.spec.trophy && !fromHere(old.spec.trophy)) delete old.spec.trophy; // saved by 1.7, which mixed the places up: that trophy goes back to waiting
+      start(old.seed, old.spec, old.size, old.topEdge); if (game.phase === 'result' && !(game.prize && fromHere(game.prize))) game.prize = nextPrize();
       if (yard.eggs.length !== old.found.length) return nextYard();
       yard.eggs.forEach((e, i) => { e.found = old.found[i]; }); if (yard.trophy) yard.trophy.found = !bag.waiting.includes(yard.trophy.trophy);
       if (game.phase === 'hunt' && !foundCount() && (wide() > tall()) !== (yard.W > yard.H)) start(old.seed, old.spec); // the screen was turned
@@ -835,7 +882,7 @@
       playing = true; paused = false; show('hud'); showHud(); drawYard(); save(); toast(`Level ${game.level}${yard.wx.bonus ? `. Bonus: ${yard.wx.name}!` : ''}`);
     } catch { delete games[place]; newGame(); }
   }
-  function pause(on) { if (!playing) return; paused = on; $('pause').hidden = !on; $('skip').hidden = !rule().counter; $('quit').textContent = game.free ? 'Choose another level' : 'Main menu'; if (on) { save(); $('resume').focus({ preventScroll: true }); } }
+  function pause(on) { if (!playing) return; paused = on; game.run = 0; $('pause').hidden = !on; $('skip').hidden = !rule().counter; $('quit').textContent = game.free ? 'Choose another level' : 'Main menu'; if (on) { save(); $('resume').focus({ preventScroll: true }); } }
 
   cFx.addEventListener('click', tap);
   // ---------- Main screen ----------
@@ -846,7 +893,7 @@
   function paintTitle() {
     for (const b of $('places').children) b.setAttribute('aria-pressed', b.dataset.place === place);
     const old = games[place], level = old && old.game.level + (pickedUp(old) ? 1 : 0);
-    for (const c of options) c.checked = prefs[c.dataset.option]; $('bonusRule').hidden = prefs.easy;
+    for (const c of options) c.checked = prefs[c.dataset.option]; $('mainRule').textContent = prefs.easy ? `Find the 12 hidden eggs just for fun. Easy has ${EASY_HINTS} free hints on every level, but no points, prizes or bonus levels.` : 'Find the 12 hidden eggs to earn points and win trophies. Levels slowly get harder, and every fifth one is a wild bonus.';
     $('go').firstChild.textContent = old ? 'Continue' : 'Start'; $('where').textContent = old ? `Level ${level}, ${plural(bag.points, 'point')}` : ''; $('where').hidden = !old;
     $('again').hidden = !old; $('again').textContent = sure ? `Yes, erase level ${level} and start over` : 'Start over'; $('again').classList.toggle('sure', sure);
     $('eggs').replaceChildren(...EGG_LEVELS.map(([name], i) => { const b = button(name, () => { beep([660], 0); setPref('eggs', i); $('eggs').children[i].focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', i === prefs.eggs); return b; }));
@@ -868,7 +915,8 @@
   // ---------- The store and the prize shelf ----------
   let shelfFrom = 'done', shelfCells = [], shelfTimer = 0;
   function openShop() {
-    $('coins').textContent = plural(game.points, 'point'); $('hintsHave').textContent = `You have ${game.hints}.`; $('buyHint').textContent = plural(RULES.hintCost, 'point'); $('buyHint').classList.toggle('poor', game.points < RULES.hintCost);
+    $('coins').textContent = plural(game.points, 'point'); $('hintsHave').textContent = `You have ${game.hints}.`; $('buyHint').textContent = plural(bag.price, 'point'); $('buyHint').setAttribute('aria-label', `Buy a hint for ${plural(bag.price, 'point')}`); $('buyHint').classList.toggle('poor', game.points < bag.price);
+    $('hintRule').textContent = `Each one you buy adds ${plural(HINT.up, 'point')} to the price. Each level you clear without a hint takes ${HINT.down} off, down to ${HINT.first}.`;
     $('wares').replaceChildren(...DECOR.map(d => {
       const own = bag.own.includes(d.id), b = button('', () => buy(d)), cv = document.createElement('canvas'), name = document.createElement('b'), price = document.createElement('span'); cv.width = cv.height = 220;
       const c = cv.getContext('2d'); c.scale(2, 2); c.translate(55, 54); d.draw(c, 1); name.textContent = d.name; price.textContent = own ? 'Yours' : plural(d.price, 'point');
@@ -883,13 +931,20 @@
     bag.own.push(d.id); for (const o of DECOR) if (d.kind && o.kind === d.kind && o !== d && !bag.off.includes(o.id)) bag.off.push(o.id); bag.off = bag.off.filter(id => id !== d.id);
     game.points -= d.price; save(); beep([523, 784, 1047], .07); const at = $('shop').scrollTop; openShop(); $('shop').scrollTop = at; $('wares').querySelector(`[data-ware="${d.id}"]`).focus({ preventScroll: true }); toast(`${d.name}: it's on your shelf now.`);
   }
-  function openShelf(from) { shelfFrom = from; show('shelf'); $('shelf').scrollTop = 0; $('label').textContent = ''; paintShelf(); paintDecor(); $('fromShelf').focus({ preventScroll: true }); }
+  function openShelf(from) { shelfFrom = from; show('shelf'); $('shelf').scrollTop = 0; $('label').textContent = ''; paintRecords(); paintShelf(); paintDecor(); $('fromShelf').focus({ preventScroll: true }); }
   function paintShelf() {
     clearTimeout(shelfTimer); if ($('shelf').hidden) return;
     const big = tall() > wide() * 1.05, [w, h] = shelfSize(big), cv = $('cabinet'), k = Math.min(2, Math.max(1, devicePixelRatio || 1)) * 1.1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.style.setProperty('--shape', w / h); }
     const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); shelfCells = drawShelf(c, big, bag, calm ? 1 : performance.now() / 1000);
     if (!calm && ['lights', 'sparkle', 'disco'].some(id => bag.own.includes(id) && !bag.off.includes(id))) shelfTimer = setTimeout(paintShelf, 90);
   }
+  const RECORDS = [['Most quick eggs in a row', () => bag.most.run], ['Most points in one level', () => bag.most.points], ['Most eggs, no wrong taps', () => bag.most.clean]]; // take a line out to drop that record
+  function paintRecords() {
+    const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; }, row = (tag, ...cells) => { const tr = document.createElement('tr'); tr.append(...cells.map((t, i) => el(i ? tag : 'th', t))); return tr; };
+    $('byPlace').replaceChildren(row('th', 'Records', 'Fastest time', 'Highest level'), ...PRIZE_SETS.map(([id, label]) => row('td', label, bag.best[id] ? seconds(bag.best[id]) : '–', bag.top[id] || '–')));
+    $('most').replaceChildren(...RECORDS.map(([label, value]) => { const li = el('li', label); li.append(el('b', value() || '–')); return li; }));
+  }
+  $('toRecords').addEventListener('click', () => $('recordBox').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'end' }));
   function paintDecor() {
     const won = PRIZES.filter(p => bag.won[p.id]).length; $('shelfCount').textContent = `${won} of ${PRIZES.length} trophies`;
     if (!$('label').textContent) $('label').textContent = won ? 'Tap a trophy to see what it is.' : 'Win a prize egg, then find the trophy in the next level.';
@@ -899,9 +954,9 @@
   $('cabinet').addEventListener('click', e => {
     const cv = $('cabinet'), k = shelfSize(tall() > wide() * 1.05)[0] / cv.offsetWidth, x = e.offsetX * k, y = e.offsetY * k, hit = shelfCells.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h); if (!hit) return;
     const n = bag.won[hit.prize.id] || 0, where = PRIZE_SETS.find(s => s[0] === hit.prize.place)[1]; beep([n ? 784 : 330], 0);
-    $('label').textContent = n ? `${upper(bare(hit.prize))}, ${METALS[Math.min(3, n) - 1][0].toLowerCase()}. Found ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.${n < 3 ? ` Find it again for ${METALS[n][0].toLowerCase()}.` : ''}` : bag.waiting.includes(hit.prize.id) ? 'You won this one. It is waiting for you to find it in a level.' : `Not found yet. Win it in a prize egg: ${where}.`;
+    $('label').textContent = n ? `${upper(bare(hit.prize))}, ${METALS[Math.min(3, n) - 1][0].toLowerCase()}. Found ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.${n < 3 ? ` Find it again for ${METALS[n][0].toLowerCase()}.` : ''}` : bag.waiting.includes(hit.prize.id) ? `You won this one. It is waiting for you to find it: ${where}.` : `Not found yet. Win it in a prize egg: ${where}.`;
   });
-  $('buyHint').addEventListener('click', () => { if (game.points < RULES.hintCost) return short(RULES.hintCost - game.points); game.points -= RULES.hintCost; game.hints++; save(); beep([660, 880], .1, 'sine', .1); const at = $('shop').scrollTop; openShop(); $('shop').scrollTop = at; toast(`You have ${plural(game.hints, 'hint')}.`); });
+  $('buyHint').addEventListener('click', () => { if (game.points < bag.price) return short(bag.price - game.points); game.points -= bag.price; bag.price += HINT.up; game.hints++; save(); beep([660, 880], .1, 'sine', .1); const at = $('shop').scrollTop; openShop(); $('shop').scrollTop = at; toast(`You have ${plural(game.hints, 'hint')}.`); });
   $('toShop').addEventListener('click', () => { openShop(); $('shop').scrollTop = 0; $('fromShop').focus({ preventScroll: true }); });
   const backToResult = () => { show('done'); $('next').focus({ preventScroll: true }); };
   $('fromShop').addEventListener('click', backToResult);
@@ -909,6 +964,24 @@
   $('toShelf').addEventListener('click', () => openShelf('done'));
   $('titleShelf').addEventListener('click', () => openShelf('title'));
   $('fromShelf').addEventListener('click', () => { if (shelfFrom === 'shop') openShop(); else if (shelfFrom === 'title') show('title'); else backToResult(); });
+  // ---------- The page about points and prizes ----------
+  function openHelp() {
+    const row = ([n, title, text]) => { const li = document.createElement('li'), b = document.createElement('b'), d = document.createElement('div'), h = document.createElement('strong'); b.textContent = n; h.textContent = title; d.append(h, ` ${text}`); li.append(b, d); if (n[0] === '−') li.className = 'less'; return li; };
+    $('hintPrice').textContent = `The first hint costs ${plural(HINT.first, 'point')}. Each one you buy adds ${HINT.up} to the price, and each level you clear without a hint takes ${HINT.down} off, down to ${HINT.first}. The next one costs ${plural(bag.price, 'point')}.`;
+    $('easyRule').textContent = `Easy has no points, prizes or records, and gives ${EASY_HINTS} free hints on every level. You can still use the store and your prize shelf, but Easy levels don\'t lower the price of hints. A trophy you haven't found yet waits until Easy is off.`;
+    $('ways').replaceChildren(...[
+      [`+${RULES.win}`, 'Clear a level.', `Find all ${RULES.eggs} eggs. A bonus level pays ${RULES.bonusWin}.`],
+      [`+${RULES.noHints}`, 'Use no hints.', 'Clear the level without one.'],
+      [`+${RULES.timed}`, 'Turn on the Timer.', 'Find every egg before the time runs out.'],
+      [`+${RULES.noCount}`, 'Hide the egg count.', 'Keep it hidden for the whole level, find every egg, then press "I\'m done".'],
+      [`+${RULES.quick}`, 'Find eggs quickly.', `Find them less than ${RULES.quickTime} seconds apart. The ${RULES.quickFrom}rd in a row pays, and so does every one after it until you slow down or pause.`],
+      ['×2', 'Beat your record time.', 'With the Timer on, clear a level faster than your record for that place to double what the level paid. The Timer point is added after the doubling, unless the egg count is hidden too: then both points are doubled. Your first time in a place sets the record.'],
+      [`+${RULES.guess}`, 'Pick the prize egg.', 'After each level, one of two eggs holds a prize. This point is never doubled.'],
+      [`−${RULES.wrongTap}`, 'Tap where there\'s no egg.', 'Your points never go below 0.']].map(row));
+    show('help'); $('help').scrollTop = 0; $('fromHelp').focus({ preventScroll: true });
+  }
+  $('toHelp').addEventListener('click', openHelp);
+  $('fromHelp').addEventListener('click', () => { show('title'); $('toHelp').focus({ preventScroll: true }); });
   // The flashlight follows a mouse. On a touch screen only a drag moves it, so it holds still for a tap.
   let press = null, dragged = false;
   cFx.addEventListener('pointerdown', e => { if (!e.isPrimary) return; press = { x: e.clientX, y: e.clientY }; dragged = false; });

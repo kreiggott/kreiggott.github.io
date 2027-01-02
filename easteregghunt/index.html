@@ -74,7 +74,7 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 #places button{min-height:44px;padding:3px 4px 0;border-radius:22px;background:none;font-size:16px;white-space:nowrap}
 #places [aria-pressed=true]{background:var(--ink);color:#fff}
 #main,#free{display:grid;gap:8px}
-#main{grid-template-columns:1fr 1fr}#main>*{grid-column:1/-1}#main>#toFree,#main>a{grid-column:auto;padding-left:6px;padding-right:6px}#main>a{font-size:16px;white-space:nowrap}
+#main{grid-template-columns:repeat(6,1fr)}#main>*{grid-column:1/-1}#main>#go:has(+#again:not([hidden])){grid-column:span 4}#main>#again{grid-column:span 2;margin:4px 0 7px;border-radius:28px;line-height:1.1;padding-left:8px;padding-right:8px}#main>#again.sure{font-size:14px}#main>#titleShelf,#main>#toHelp,#main>#toFree,#main>a{grid-column:span 3;padding-left:6px;padding-right:6px}#main>a{font-size:16px;white-space:nowrap}
 .check{display:flex;align-items:center;gap:13px;text-align:left;min-height:54px;padding:7px 16px 5px;border-radius:20px;background:var(--soft);font-size:15px;line-height:1.25;cursor:pointer}
 .check:hover{background:#dcebcb}
 .check b{display:block;font-size:21px;line-height:1.1;font-weight:800}
@@ -106,17 +106,23 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 #pause .card>button{display:block;width:100%;margin-top:10px}#pause .card>a{margin-top:10px}
 #done,#pause{background:rgba(20,55,35,.35)}
 #pause{background:rgba(20,55,35,.6);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)} /* no studying the yard while the clock is stopped */
-.bar{display:flex;align-items:center;gap:10px;margin-bottom:10px}.bar h2{margin:0;padding-top:4px}.bar span{margin-right:auto;padding:4px 13px 1px;border-radius:16px;background:#fff3cf;font-weight:800;white-space:nowrap}.bar .go{min-height:46px;padding:4px 24px 0}
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:4px}.bar h2{margin:0;padding-top:4px}.bar span{margin-right:auto;padding:4px 13px 1px;border-radius:16px;background:#fff3cf;font-weight:800;white-space:nowrap}.bar .go{min-height:46px;padding:4px 24px 0}
 #prize{padding:0 7px}#prize canvas{width:44px;height:44px}
 #after{display:grid;grid-template-columns:1fr 1fr;gap:9px}#after>p,#after>#next,#after>#leave{grid-column:1/-1}#after>p{margin:0}#after .plain,#after #leave{margin:0}#next{width:max-content;min-width:60%;margin:0 auto 3px}#leave{background:none!important;min-height:38px}
 #shop,#shelf{background:rgba(20,55,35,.55);justify-content:flex-start;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}#shop .card,#shelf .card{margin-top:auto;margin-bottom:auto}
 #shop .card{max-width:760px}#shop h3{margin:14px 0 8px;font-size:20px;text-align:left}
-#hintWare{display:flex;align-items:center;gap:14px;padding:8px 14px;border-radius:20px;background:var(--soft);text-align:left;line-height:1.25}#hintWare>span{flex:1}#hintWare b{display:block;font-size:20px;line-height:1.1}#hintWare svg{flex:none}#buyHint{background:var(--pink);color:#fff;font-weight:800;white-space:nowrap}
+#hintWare{display:flex;align-items:center;gap:14px;padding:8px 14px;border-radius:20px;background:var(--soft);text-align:left;line-height:1.25}#hintWare>span{flex:1}#hintWare b{display:block;font-size:20px;line-height:1.1}#hintWare svg{flex:none}#hintWare small{display:block;margin-top:3px;font-size:14px}#buyHint{background:var(--pink);color:#fff;font-weight:800;white-space:nowrap}
 #wares{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
 #wares button{display:flex;flex-direction:column;align-items:center;padding:8px 6px 9px;border-radius:20px;background:var(--soft);line-height:1.15;font-size:15px}#wares button:hover{background:#dcebcb}#wares canvas{width:92px;height:92px}#wares b{margin:3px 0 6px}#wares span{margin-top:auto;padding:5px 13px 2px;border-radius:14px;background:var(--pink);color:#fff;font-weight:800}
 #wares .poor span,#buyHint.poor{background:#dfe5d6;color:#4a5f50}#wares .own{background:#fff3cf}#wares .own span{background:none;color:var(--ink)}
-#shelf .card{max-width:1120px;width:max-content;padding:14px 18px 16px;--free:calc(var(--vh)*100 - 210px)}#cabinet{--shape:2.26;display:block;margin:0 auto;border-radius:16px;cursor:pointer;width:min(1084px,calc(var(--vw)*100 - 68px),max(250px,var(--free))*var(--shape));height:auto;aspect-ratio:var(--shape)}
+#shelf .card{max-width:1120px;width:max-content;padding:14px 18px 16px;--free:calc(var(--vh)*100 - 352px)}#cabinet{--shape:2.26;display:block;margin:0 auto;border-radius:16px;cursor:pointer;width:min(1084px,calc(var(--vw)*100 - 68px),max(250px,var(--free))*var(--shape));height:auto;aspect-ratio:var(--shape)}
 #shelf #label{margin:9px 0 0;min-height:23px}#decor{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;max-width:1060px}#decor button{min-height:38px;padding:3px 13px 0;border-radius:19px;background:#fff;box-shadow:inset 0 0 0 2px #c9d8b8;font-size:14px}#decor [aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+#tally{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:4px 0 8px;padding:0;list-style:none;font-size:15px;line-height:1.2}#tally li{padding:5px 11px 2px;border-radius:13px;background:var(--soft)}#tally .less{background:#ffe3e9}#tally .best{background:#fff3cf}
+#help{background:rgba(20,55,35,.55);justify-content:flex-start;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}#help .card{max-width:940px;margin-top:auto;margin-bottom:auto;text-align:left}#help .bar span{visibility:hidden}#help h3{margin:0 0 7px;font-size:20px;line-height:1.1}#help p{margin:0 0 10px}#help p+h3{margin-top:16px}#help p:last-child{margin:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:20px 30px;font-size:16px;line-height:1.3}#ways{margin:0;padding:0;list-style:none}#ways{display:grid;gap:7px}#ways li{display:flex;gap:12px;align-items:center;padding:8px 14px 6px 8px;border-radius:18px;background:var(--soft)}#ways li>b{flex:none;width:46px;height:38px;padding-top:4px;border-radius:14px;background:#2b7d45;color:#fff;font-size:21px;font-weight:800;text-align:center;line-height:34px}#ways .less{background:#ffe9ee}#ways .less>b{background:var(--pink)}#ways strong{font-weight:800}
+#shelf .bar,#help .bar,#shop .bar{position:sticky;top:0;z-index:1;margin-top:-6px;padding:6px 0;background:var(--paper)}
+#recordBox{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:start;margin-top:12px;font-size:15px;line-height:1.2}#byPlace{flex:1.5 1 340px;border-collapse:collapse;white-space:nowrap}#recordBox td,#recordBox th{padding:5px 10px 2px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}#recordBox tr>:first-child{text-align:left}#byPlace tr:first-child>*{font-weight:800}#byPlace tr:nth-child(even)>*{background:var(--soft)}#byPlace tr>:first-child{border-radius:9px 0 0 9px}#byPlace tr>:last-child{border-radius:0 9px 9px 0}
+#most{flex:1 1 262px;display:grid;gap:6px;margin:0;padding:0;list-style:none}#most li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 14px 4px;border-radius:14px;background:#fff3cf;text-align:left}#most b{font-size:21px;font-weight:800;line-height:1.1}#toRecords{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:700px){#gap2{flex-basis:100%!important;height:0!important}}
 @media(min-width:701px){#gap2{display:none}}
@@ -129,11 +135,12 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
  .card{padding:12px 20px 14px}.card p{margin-bottom:8px}#basket{display:none}.card h2{font-size:27px}#choice canvas{width:104px}
  #places{margin-bottom:6px;padding:3px;grid-template-columns:.85fr 1fr 1.05fr 1.55fr}#places button{min-height:36px;font-size:14px;padding:3px 2px 0}
  #title{flex-direction:row;align-items:flex-start;gap:24px}#title>*{margin-top:auto;margin-bottom:auto}h1{font-size:min(74px,calc(var(--vw)*10))}#title .card{max-width:470px}
- #main,#free{gap:6px;grid-template-columns:1fr 1fr}#main{grid-template-columns:repeat(12,1fr)}#main>.check{grid-column:span 4}#main>#again,#main>#titleShelf,#main>#toFree,#main>a{grid-column:span 3;padding-left:4px;padding-right:4px}#main>#again.sure{font-size:12px;line-height:1.1}#main>#again[hidden]~#titleShelf,#main>#again[hidden]~#toFree,#main>#again[hidden]~a{grid-column:span 4}#main>.plain{font-size:15px}#toMain,#go,#free h2,#free .label,#eggs,#levels,.rules{grid-column:1/-1}#free h2,#eggsLabel{display:none}
- .check{min-height:44px;padding:5px 12px 3px;gap:10px;font-size:12px;line-height:1.15}.check b{font-size:17px}.check input{width:26px;height:26px}#go{min-height:46px;font-size:21px;margin:1px 0 5px}#go small{font-size:13px}.rules{font-size:13px;line-height:1.25}#title .plain{min-height:40px}
+ #main,#free{gap:6px;grid-template-columns:1fr 1fr}#main{grid-template-columns:repeat(12,1fr)}#main>.check{grid-column:span 4}#main>#again{grid-column:span 4;min-height:46px;margin:1px 0 5px;font-size:15px;line-height:1.1}#main>#again.sure{font-size:12px}#main>#titleShelf,#main>#toHelp,#main>#toFree,#main>a{grid-column:span 6;padding-left:4px;padding-right:4px}#main>.plain{font-size:15px}#toMain,#go,#free h2,#free .label,#eggs,#levels,.rules{grid-column:1/-1}#free h2,#eggsLabel{display:none}
+ .check{min-height:44px;padding:5px 12px 3px;gap:10px;font-size:12px;line-height:1.15}.check b{font-size:17px}.check input{width:26px;height:26px}#go{min-height:46px;font-size:21px;margin:1px 0 5px}#go small{font-size:13px}#main>#go:has(+#again:not([hidden])){grid-column:span 8}.rules{font-size:13px;line-height:1.25}#title .plain{min-height:40px}
  #levels{grid-template-columns:repeat(5,1fr);gap:5px;font-size:12px}#levels button,#eggs button{min-height:40px}#title{padding:8px 16px}
  #done{padding:8px}#done .card{max-width:730px;padding:12px 20px;display:grid;grid-template-columns:auto 1fr;column-gap:20px;align-content:center}#done .card>*{grid-column:2}#done .card>p{margin-bottom:5px;line-height:1.25}#choice{grid-column:1!important;grid-row:1/6;flex-direction:column;justify-content:center;gap:8px;margin:0}#choice canvas{width:min(128px,calc(var(--vh)*50 - 30px))}#choice[hidden]~#after{grid-column:1/-1}#after{gap:6px}#after .rules{font-size:14px}#next{min-height:44px}#after .plain{min-height:40px}#after #leave{min-height:32px}
- #shop,#shelf{padding:8px}#shelf .card{padding:8px 14px 9px;--free:calc(var(--vh)*100 - 118px)}#cabinet{width:min(1084px,calc(var(--vw)*100 - 48px),max(190px,var(--free))*var(--shape))}#shop .card{padding:10px 16px 14px}.bar{margin-bottom:6px}.bar h2{font-size:24px}.bar .go,.bar .plain{min-height:38px;font-size:17px}#shelf #label{margin:5px 0 0;font-size:15px;min-height:20px}#wares{grid-template-columns:repeat(5,1fr)}#wares canvas{width:72px;height:72px}#shop h3{margin:9px 0 6px;font-size:17px}
+ #tally{font-size:14px;margin:2px 0 6px}#help{padding:8px}#help .card{padding:10px 16px 14px}.two{font-size:15px;gap:12px 20px}#help h3{font-size:17px}
+ #shop,#shelf{padding:8px}#shelf .card{padding:8px 14px 9px;--free:calc(var(--vh)*100 - 118px)}#toRecords{display:block}#recordBox{font-size:14px}#cabinet{width:min(1084px,calc(var(--vw)*100 - 48px),max(190px,var(--free))*var(--shape))}#shop .card{padding:10px 16px 14px}.bar{margin-bottom:0!important}.bar h2{font-size:24px}.bar .go,.bar .plain{min-height:38px;font-size:17px}#shelf #label{margin:5px 0 0;font-size:15px;min-height:20px}#wares{grid-template-columns:repeat(5,1fr)}#wares canvas{width:72px;height:72px}#shop h3{margin:9px 0 6px;font-size:17px}
 }
 @media(max-height:350px){
  #title{padding:5px 12px}#title .card{padding:7px 14px 9px;border-radius:22px}#title .check{min-height:40px;padding:3px 9px 1px;font-size:11px}#title .check b{font-size:16px}#places button{min-height:32px}#go{min-height:42px}#title .plain{min-height:36px}#levels button,#eggs button{min-height:36px}
@@ -163,17 +170,18 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
   <div class="card">
     <div id="places" role="group" aria-label="Where to hunt"><button data-place="backyard">Backyard</button><button data-place="livingroom">Living room</button><button data-place="construction">Construction</button><button data-place="store">Department store</button></div>
     <div id="main">
-      <label class="check"><input type="checkbox" data-option="easy"><span><b>Easy</b> No bonus levels, stays easy.</span></label>
+      <label class="check"><input type="checkbox" data-option="easy"><span><b>Easy</b> Free hints, no points or prizes.</span></label>
       <label class="check"><input type="checkbox" data-option="timer"><span><b>Timer</b> Beat the clock on every level.</span></label>
       <label class="check"><input type="checkbox" data-option="hide"><span><b>Hide egg count</b> You say when you're done.</span></label>
       <button id="go" class="go"><span>Start</span><small id="where"></small></button>
       <button id="again" class="plain" hidden>Start over</button>
       <button id="titleShelf" class="plain">Prize shelf</button>
+      <button id="toHelp" class="plain">Points and prizes</button>
       <button id="toFree" class="plain">Freeplay</button>
       <a class="plain" href="https://kreiggott.github.io/">Kreiggott Games</a>
       <p class="rules" id="tip" hidden><b>Browser bars in the way?</b> Swipe up to shrink them. To play full screen, tap Share (it may be under •••), then Add to Home Screen, and open the game from there.</p>
-      <p class="rules">Win a level or pick the prize egg: +1 point. Tap where there's no egg: −1. Prizes you win hide in the next level: find them for your shelf. Spend points in the store between levels. <span id="bonusRule">Levels slowly get harder, and every fifth one is a wild bonus that pays 2 points.</span></p>
-      <p class="ver">v1.7</p>
+      <p class="rules" id="mainRule"></p>
+      <p class="ver">v1.8</p>
     </div>
     <div id="free" hidden>
       <h2>Freeplay</h2>
@@ -197,6 +205,7 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
   <div class="card">
     <canvas id="basket" width="600" height="400"></canvas>
     <h2 id="doneTitle"></h2>
+    <ul id="tally" aria-label="Points for this level"></ul>
     <p id="doneText"></p>
     <div id="choice"><button aria-label="Left egg"><canvas width="300" height="300"></canvas></button><button aria-label="Right egg"><canvas width="300" height="300"></canvas></button></div>
     <p id="pick"></p>
@@ -205,14 +214,27 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 </div>
 <div id="shop" class="screen" hidden><div class="card">
   <div class="bar"><h2>Store</h2><span id="coins"></span><button id="shopShelf" class="plain">Prize shelf</button><button id="fromShop" class="go">Done</button></div>
-  <div id="hintWare"><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="20" fill="none" stroke="#1f3d2b" stroke-width="9" stroke-dasharray="14 7" stroke-linecap="round"/><circle cx="27" cy="27" r="20" fill="none" stroke="#ffd23f" stroke-width="4.500" stroke-dasharray="14 7" stroke-linecap="round"/><path d="M27 18c-4 0-7 6-7 10a7 7 0 0 0 14 0c0-4-3-10-7-10Z" fill="#f58fb0" stroke="#1f3d2b" stroke-width="2"/></svg><span><b>Hint</b> Circles the place where an egg is hiding. <span id="hintsHave"></span></span><button id="buyHint" class="plain" aria-label="Buy a hint for 5 points"></button></div>
+  <div id="hintWare"><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="20" fill="none" stroke="#1f3d2b" stroke-width="9" stroke-dasharray="14 7" stroke-linecap="round"/><circle cx="27" cy="27" r="20" fill="none" stroke="#ffd23f" stroke-width="4.500" stroke-dasharray="14 7" stroke-linecap="round"/><path d="M27 18c-4 0-7 6-7 10a7 7 0 0 0 14 0c0-4-3-10-7-10Z" fill="#f58fb0" stroke="#1f3d2b" stroke-width="2"/></svg><span><b>Hint</b> Circles the place where an egg is hiding. <span id="hintsHave"></span><small id="hintRule"></small></span><button id="buyHint" class="plain"></button></div>
   <h3>For your prize shelf</h3><div id="wares"></div>
 </div></div>
 
 <div id="shelf" class="screen" hidden><div class="card">
-  <div class="bar"><h2>Prize shelf</h2><span id="shelfCount"></span><button id="fromShelf" class="go">Back</button></div>
+  <div class="bar"><h2>Prize shelf</h2><span id="shelfCount"></span><button id="toRecords" class="plain">Records</button><button id="fromShelf" class="go">Back</button></div>
   <canvas id="cabinet" role="img" aria-label="Your trophies on their shelves"></canvas>
   <p id="label" role="status"></p><div id="decor" role="group" aria-label="Decorations on show"></div>
+  <div id="recordBox"><table id="byPlace"></table><ul id="most"></ul></div>
+</div></div>
+
+<div id="help" class="screen" hidden><div class="card">
+  <div class="bar"><h2>Points and prizes</h2><span></span><button id="fromHelp" class="go">Back</button></div>
+  <div class="two"><section><h3>Ways to earn points</h3><ul id="ways"></ul></section>
+  <section><h3>Prizes</h3>
+    <p>The prize egg holds a small trophy. It hides in your next level in the same place, along with the eggs. Find it there and it goes on your prize shelf. If you miss it, it hides again in the level after.</p>
+    <p>There are 24 trophies, six for each place. Find the same one again to turn it from bronze to silver, then gold.</p>
+    <h3>Spending points</h3><p>The store opens after each level. It sells hints, and decorations for your prize shelf.</p><p id="hintPrice"></p>
+    <h3>Easy mode</h3><p id="easyRule"></p>
+    <h3>Records</h3><p>Your fastest times and other bests are on the prize shelf page.</p>
+    <p class="rules">Points, hints, trophies and records stay when you start over. Freeplay is just for fun: it has no points, prizes or records.</p></section></div>
 </div></div>
 
 <div id="turn" hidden><div class="card">
@@ -221,13 +243,13 @@ a.plain:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 <div id="toast" role="status" hidden></div>
 <div id="say" class="sr" aria-live="polite"></div>
 
-<script src="art.js?v=1.7"></script>
-<script src="backyard.js?v=1.7"></script>
-<script src="prizes.js?v=1.7"></script>
-<script src="shelf.js?v=1.7"></script>
-<script src="livingroom.js?v=1.7"></script>
-<script src="construction.js?v=1.7"></script>
-<script src="store.js?v=1.7"></script>
-<script src="game.js?v=1.7"></script>
+<script src="art.js?v=1.8"></script>
+<script src="backyard.js?v=1.8"></script>
+<script src="prizes.js?v=1.8"></script>
+<script src="shelf.js?v=1.8"></script>
+<script src="livingroom.js?v=1.8"></script>
+<script src="construction.js?v=1.8"></script>
+<script src="store.js?v=1.8"></script>
+<script src="game.js?v=1.8"></script>
 </body>
 </html>
