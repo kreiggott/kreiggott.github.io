@@ -17,13 +17,29 @@ const SCENES = {};
   const GREENS = ['#58a83c', '#479a4a', '#74b43a', '#3f8f58', '#8aba3c'];
   const FLOWERS = ['#f26d9b', '#ffffff', '#ffb52e', '#b678e0', '#ff7350', '#6f9bf0'];
   const behind = (x, y, go, max = 90, tilt = 0) => ({ x, y, dx: go, dy: 0, max, tilt });
+  // More ways to hide. `sides` puts eggs on the ground behind an object, left and right, some further back than others.
+  const sides = (r, x, max = 60, x2 = x) => [-1, -1, 1, 1].map(s => behind(s < 0 ? -x : x2, -r.range(8, 32), s, max, s * r.range(.05, .55)));
+  // `peek` starts with the egg's middle at x, y and slides it out at an angle (0 is right, -90 is up).
+  const peek = (x, y, a, dz, max = 70, tilt = 0, match) => ({ x, y, mid: true, dz, dx: Math.cos(a * Math.PI / 180), dy: Math.sin(a * Math.PI / 180), max, tilt, match });
+  const times = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+  const upTo = (big, spot) => ({ ...spot, big }); // the largest egg that fits there
   const inside = (x, y, dz, max = 50, tilt = 0, match) => ({ x, y, dz, dx: 0, dy: -1, max, tilt, match });
+
+  // Weeds growing at the foot of something, with or without an egg in them.
+  function weedsAt(r, ...xs) {
+    return xs.filter(() => r.chance(.6)).map(x => {
+      const s1 = r.seed(), w = r.range(24, 34), tall = r.range(38, 54), cols = ['#3f8f3a', '#4fa33e', '#69b845', '#86cb55'];
+      return { layer: { dz: .45, box: [x - 70, -75, x + 70, 10], draw(c) { const q = makeRng(s1); for (let i = 0; i < 15; i++) { const u = q.range(-w, w); blade(c, x + u, q.range(-2, 5), tall * q.range(.6, 1) * (1 - Math.abs(u) / w * .35), u * .45 + q.range(-9, 9), q.range(7, 10), q.pick(cols)); } } },
+        spot: inside(x + r.range(-.4, .4) * w, 4, .42, 40, r.range(-.8, .8), ['#4fa33e', '#69b845', '#357f3c', 'blades']) };
+    });
+  }
 
   const kinds = {
     tree(r) {
       const col = r.pick(GREENS), bark = r.pick(['#96683f', '#8a6a50', '#a0784a']), hole = r.chance(.75);
       const s1 = r.seed(), s2 = r.seed(), s3 = r.seed();
-      const front = [[-98, -262, 74, 52], [6, -240, 84, 50], [104, -268, 72, 52]];
+      const front = [[-98, -262, 74, 52], [6, -240, 84, 50], [104, -268, 72, 52]].map(([x, y, w, h]) => [x + r.range(-16, 16), y + r.range(-14, 10), w * r.range(.84, 1.08), h * r.range(.88, 1.08)]);
+      const low = [light(col, .06), light(col, .36), dark(col, .3), 'foliage'], top = [dark(col, .1), light(col, .24), dark(col, .34), 'foliage'], crown = [[-88, -312, 70, 50], [92, -318, 68, 48], [2, -352, 90, 52]];
       return {
         hw: 62, hd: 20, top: 440, shade: [150, 30], match: [bark, light(bark, .28), dark(bark, .4), 'grain'], tones: ['leaf', 'bark', 'moss'],
         layers: [
@@ -46,11 +62,16 @@ const SCENES = {};
           { dz: .3, box: [-225, -485, 225, -190], draw(c) { const q = makeRng(s2); leafClump(c, q, -88, -312, 104, 84, dark(col, .1)); leafClump(c, q, 92, -318, 100, 80, dark(col, .12)); leafClump(c, q, 2, -352, 126, 86, col); } },
           { dz: .5, box: [-205, -340, 205, -170], draw(c) { const q = makeRng(s3); for (const f of front) leafClump(c, q, ...f, light(col, .06)); } },
         ],
-        spots: [...front.map(f => inside(f[0] + r.range(-25, 25), f[1] + 20, .4, 70, r.range(-.5, .5), [light(col, .06), light(col, .36), dark(col, .3), 'foliage'])), ...(hole ? [inside(0, -78, .1, 34, r.range(-.2, .2))] : []), behind(-44, -16, -1, 60, -.3), behind(44, -16, 1, 60, .3)],
+        spots: [
+          ...front.flatMap(f => times(3, () => peek(f[0] + r.range(-.5, .5) * f[2], f[1], r.range(-165, -15), .4, 90, r.range(-.6, .6), low))), // up out of the lower leaves
+          ...times(2, () => { const f = r.pick(front); return peek(f[0] + r.range(-.4, .4) * f[2], f[1], r.range(60, 120), .4, 80, r.range(-.6, .6), low); }), // hanging below them
+          ...crown.map(f => peek(f[0], f[1], f[0] < -9 ? r.range(-200, -95) : f[0] > 9 ? r.range(-85, 20) : r.range(-150, -30), .25, 120, r.range(-.6, .6), top)), // around the top of the tree
+          ...(hole ? [upTo(1, inside(r.range(-4, 4), -78, .1, 34, r.range(-.3, .3)))] : []), ...sides(r, 44)],
       };
     },
 
     shed(r) {
+      const weeds = weedsAt(r, -116, 112);
       const wall = r.pick(['#5f93ab', '#c4574a', '#dfae4e', '#7c9a6b']), roof = r.pick(['#6a5148', '#4d5d68']), bloom = r.pick(FLOWERS), s1 = r.seed(), s2 = r.seed();
       return {
         hw: 128, hd: 24, top: 305, shade: [150, 24], match: [wall, light(wall, .12), dark(wall, .35), 'planks'], tones: ['clay', 'sky', 'tulip'],
@@ -75,12 +96,15 @@ const SCENES = {};
             for (let i = 0; i < 7; i++) blossom(c, 20 + i * 12.5, -82 + q.range(-7, 7), 9, i % 2 ? bloom : '#ffffff');
             shape(c, '#b9784a', p => p.rect(10, -72, 96, 24), () => { c.fillStyle = '#d5965f'; c.fillRect(10, -72, 96, 7); });
           } },
+          ...weeds.map(w => w.layer),
         ],
-        spots: [inside(r.range(32, 84), -56, .1, 60, r.range(-.3, .3), ['#4b9a3e', bloom, '#3b8442', 'petals']), behind(108, -14, 1, 60, .25), behind(-108, -14, -1, 60, -.25)],
+        spots: [inside(r.range(28, 52), -56, .1, 60, r.range(-.3, .3), ['#4b9a3e', bloom, '#3b8442', 'petals']), inside(r.range(62, 88), -56, .1, 60, r.range(-.3, .3), ['#4b9a3e', bloom, '#3b8442', 'petals']),
+          ...sides(r, 104), ...[-1, 1].map(s => peek(s * r.range(30, 105), -214, -90 + s * 24, -.1, 110, s * r.range(.2, .6), [roof, light(roof, .25), dark(roof, .3), 'boards'])), ...weeds.map(w => w.spot)],
       };
     },
 
     swings(r) {
+      const weeds = weedsAt(r, -170, 168);
       const frame = r.pick(['#e0503f', '#3f7fc4', '#f0a52c']), seat = r.pick(['#ffd23f', '#3fae8c', '#f26d9b']);
       const leg = (c, pts) => { strokeLine(c, pts, inkOf(frame), 17); strokeLine(c, pts, frame, 11); strokeLine(c, pts.map(([x, y]) => [x - 2.5, y]), light(frame, .4), 2.5); };
       const bucket = (c, x, back) => back
@@ -94,8 +118,9 @@ const SCENES = {};
             for (const x of [-56, 56]) { strokeLine(c, [[x - 30, -270], [x - 32, -88]], '#5b6660', 3.5); strokeLine(c, [[x + 30, -270], [x + 32, -88]], '#5b6660', 3.5); bucket(c, x, true); }
           } },
           { dz: .2, box: [-190, -300, 190, 10], draw(c) { bucket(c, -56); bucket(c, 56); leg(c, [[-124, -274], [-174, 2]]); leg(c, [[124, -274], [174, 2]]); leg(c, [[-136, -276], [136, -276]]); } },
+          ...weeds.map(w => w.layer),
         ],
-        spots: [inside(-56 + r.range(-8, 8), -50, .1, 50, r.range(-.3, .3)), inside(56 + r.range(-8, 8), -50, .1, 50, r.range(-.3, .3))],
+        spots: [...[-56, 56].flatMap(x => times(2, () => inside(x + r.range(-15, 15), -50, .1, 50, r.range(-.5, .5)))), ...weeds.map(w => w.spot)],
       };
     },
 
@@ -112,7 +137,8 @@ const SCENES = {};
             if (berry) for (let i = 0; i < 20; i++) { const a = q() * TAU, k = Math.sqrt(q()); oval(c, Math.cos(a) * k * 84 * w, -42 + Math.sin(a) * k * 30, 4.5, 4.5, '#d8404a', 1.5); }
           } },
         ],
-        spots: [behind(-60 * w, -22, -1, 100, -.3), behind(60 * w, -22, 1, 100, .3), inside(r.range(-26, 26) * w, -28, .2, 75, r.range(-.4, .4))],
+        spots: [...sides(r, 60 * w, 100), ...times(3, () => peek(r.range(-60, 60) * w, -36, r.range(-150, -30), .2, 90, r.range(-.6, .6))), // between the front and back leaves
+          ...times(3, () => peek(r.range(-50, 50) * w, -70, r.range(-160, -20), -.1, 110, r.range(-.6, .6)))],
       };
     },
 
@@ -134,7 +160,8 @@ const SCENES = {};
             shape(c, light(clay, .1), p => { p.moveTo(-42, -76); p.quadraticCurveTo(0, -64, 42, -76); p.lineTo(40, -56); p.quadraticCurveTo(0, -44, -40, -56); p.closePath(); }, () => { c.fillStyle = dark(clay, .16); c.fillRect(16, -80, 40, 40); });
           } },
         ],
-        spots: [inside(r.range(-16, 16), -56, .1, 60, r.range(-.4, .4), spiky ? ['#4b9a3e', '#6bb544', '#3b8442', 'blades'] : ['#4f9f45', bloom, '#3b8442', 'petals']), behind(-12, -14, -1, 60, -.3), behind(12, -14, 1, 60, .3)],
+        spots: [...times(2, () => inside(r.range(-22, 22), -56, .1, 60, r.range(-.5, .5), spiky ? ['#4b9a3e', '#6bb544', '#3b8442', 'blades'] : ['#4f9f45', bloom, '#3b8442', 'petals'])), ...sides(r, 12),
+          ...(spiky ? [] : times(2, () => peek(r.range(-20, 20), -112, r.range(-190, 10), -.1, 90, r.range(-.5, .5), ['#4f9f45', bloom, '#3b8442', 'petals'])))],
       };
     },
 
@@ -162,7 +189,7 @@ const SCENES = {};
             for (let x = -w - 6; x < w; x += 25) shape(c, mix('#cfc8b8', '#a9a498', q()), p => p.roundRect(x, -13 + q.range(-2, 2), 24, 17, 7), null, 2.6);
           } },
         ],
-        spots: [-.62, -.2, .2, .62].map(k => inside(w * k, 4, .1, 46, r.range(-.5, .5))),
+        spots: [...times(5, i => inside(w * (-.72 + i * .36 + r.range(-.14, .14)), 4, .1, 46, r.range(-.5, .5))), ...times(3, () => inside(w * r.range(-.8, .8), -24, -.1, 60, r.range(-.5, .5))), ...sides(r, w - 14)],
       };
     },
 
@@ -185,12 +212,12 @@ const SCENES = {};
             oval(c, -62, -22, 23, 23, '#3a3f3c', 3); oval(c, -62, -22, 11, 11, '#ffd23f', 3);
           } },
         ],
-        spots: [inside(-28 + r.range(-10, 10), -62, .1, 60, r.range(-.5, .5)), inside(28 + r.range(-10, 10), -62, .1, 60, r.range(-.5, .5)), behind(-54, -12, -1, 60, -.3)],
+        spots: [...times(4, i => inside(-42 + i * 28 + r.range(-12, 12), -62, .1, 60, r.range(-.6, .6))), ...times(2, () => behind(-54, -r.range(8, 30), -1, 60, -r.range(.1, .5))), { x: r.range(-22, 24), y: -36, dx: 0, dy: 1, max: 34, tilt: r.range(-1, 1) }],
       };
     },
 
     sandbox(r) {
-      const pail = r.pick(['#e0503f', '#3f7fc4', '#b678e0']), s1 = r.seed();
+      const pail = r.pick(['#e0503f', '#3f7fc4', '#b678e0']), s1 = r.seed(), heaps = [r.range(-100, -48), r.range(-4, 32), r.range(14, 84)];
       const mound = (c, x, y, w, h) => shape(c, '#f3dc9c', p => { p.moveTo(x - w, y); p.quadraticCurveTo(x - w * .5, y - h * 1.5, x + w * .1, y - h); p.quadraticCurveTo(x + w * .7, y - h * .9, x + w, y); p.closePath(); }, () => oval(c, x + w * .5, y, w * .6, h * .7, '#dfbf74'), 2.4);
       return {
         hw: 138, hd: 48, top: 105, shade: [140, 12], match: ['#f0d690', '#d9b96c', '#fbeec2', 'soil'], tones: ['daffodil', 'daisy', 'sky'],
@@ -203,14 +230,15 @@ const SCENES = {};
             shape(c, '#e9ca7f', p => poly(p, castle), () => { c.fillStyle = '#cfa95a'; c.fillRect(-32, -110, 30, 60); });
             strokeLine(c, [[-41, -106], [-41, -124]], '#5b4a36', 3); shape(c, pail, p => poly(p, [[-41, -124], [-18, -117], [-41, -110]]), null, 2);
           } },
+          { dz: .1, box: [20, -80, 140, -30], draw(c) { mound(c, heaps[2], -42, 36, 22); } },
           { dz: .3, box: [-155, -90, 155, 10], draw(c) {
-            mound(c, -72, -12, 42, 24); mound(c, 20, -12, 40, 20);
+            mound(c, heaps[0], -12, 42, 24); mound(c, heaps[1], -12, 40, 20);
             shape(c, pail, p => poly(p, [[70, -58], [108, -58], [102, -16], [76, -16]]), () => { c.fillStyle = light(pail, .45); c.fillRect(76, -56, 6, 50); });
             shape(c, light(pail, .25), p => p.ellipse(89, -58, 21, 6, 0, 0, TAU));
             shape(c, '#d79c60', p => p.roundRect(-148, -16, 296, 22, 5), () => { c.fillStyle = '#eab77c'; c.fillRect(-150, -16, 300, 6); });
           } },
         ],
-        spots: [inside(-72 + r.range(-10, 10), -6, .1, 56, r.range(-.9, .9)), inside(20 + r.range(-8, 8), -6, .1, 56, r.range(-.9, .9)), inside(89, -16, .1, 80, .2, [pail, light(pail, .45), dark(pail, .2), 'plain'])],
+        spots: [inside(heaps[0] + r.range(-18, 14), -6, .2, 56, r.range(-.9, .9)), inside(heaps[1] + r.range(-16, 12), -6, .2, 56, r.range(-.9, .9)), inside(heaps[2] + r.range(-14, 10), -38, .05, 50, r.range(-.9, .9)), upTo(1, inside(89, -16, .2, 80, r.range(-.3, .3), [pail, light(pail, .45), dark(pail, .2), 'plain'])), ...sides(r, 106, 70)],
       };
     },
 
@@ -222,10 +250,11 @@ const SCENES = {};
           c.beginPath(); c.ellipse(36, -48, 25, 31, 0, -1.9, 1.7); c.strokeStyle = inkOf(col); c.lineWidth = 13; c.stroke(); c.strokeStyle = dark(col, .1); c.lineWidth = 7; c.stroke();
           shape(c, col, p => poly(p, [[-30, -22], [-72, -78], [-64, -84], [-28, -48]]));
           shape(c, light(col, .25), p => poly(p, [[-84, -72], [-58, -94], [-54, -86], [-78, -66]]));
-          shape(c, col, p => { p.moveTo(-34, -72); p.lineTo(-38, 0); p.quadraticCurveTo(0, 7, 38, 0); p.lineTo(34, -72); p.closePath(); }, () => { c.fillStyle = dark(col, .2); c.fillRect(14, -80, 40, 90); c.fillStyle = light(col, .5); c.fillRect(-27, -66, 7, 52); strokeLine(c, [[-40, -18], [40, -18]], dark(col, .32), 3); });
           shape(c, dark(col, .3), p => p.ellipse(0, -72, 34, 8, 0, 0, TAU));
+        } }, { dz: .3, box: [-60, -90, 60, 6], draw(c) {
+          shape(c, col, p => { p.moveTo(-34, -72); p.lineTo(-38, 0); p.quadraticCurveTo(0, 7, 38, 0); p.lineTo(34, -72); p.quadraticCurveTo(30, -64, 0, -64); p.quadraticCurveTo(-30, -64, -34, -72); p.closePath(); }, () => { c.fillStyle = dark(col, .2); c.fillRect(14, -80, 40, 90); c.fillStyle = light(col, .5); c.fillRect(-27, -66, 7, 52); strokeLine(c, [[-40, -18], [40, -18]], dark(col, .32), 3); });
         } }],
-        spots: [behind(-8, -12, -1, 60, -.3), behind(14, -12, 1, 70, .3)],
+        spots: [upTo(1.2, inside(r.range(-9, 9), -48, .1, 50, r.range(-.5, .5))), ...sides(r, 8, 70, 14)],
       };
     },
 
@@ -243,11 +272,12 @@ const SCENES = {};
           shape(c, light(col, .12), p => p.ellipse(-18, -5, 18, 9, 0, 0, TAU)); shape(c, col, p => p.ellipse(20, -5, 18, 9, 0, 0, TAU));
           for (let i = 0; i < 12; i++) oval(c, q.range(-30, 34), q.range(-58, -18), 2.2, 1.7, i % 3 ? dark(col, .32) : '#7fa35a');
         } }],
-        spots: [behind(-10, -12, -1, 60, -.3), behind(12, -12, 1, 60, .3)],
+        spots: [...sides(r, 11), peek(r.range(-4, 6), -92, -90, -.1, 60, r.range(-.3, .3))],
       };
     },
 
     birdbath(r) {
+      const weeds = weedsAt(r, r.pick([-30, 30]));
       const col = r.pick(['#d3cdbd', '#bcc3bf', '#d9b99a']);
       return {
         hw: 52, hd: 15, top: 135, shade: [56, 13], match: [col, light(col, .3), dark(col, .2), 'stone'], tones: ['stone', 'sky', 'daisy'],
@@ -258,12 +288,14 @@ const SCENES = {};
             shape(c, light(col, .25), p => p.ellipse(0, -112, 68, 17, 0, 0, TAU)); oval(c, 0, -110, 56, 11, '#79c5dc', 2.4); oval(c, -18, -113, 20, 3, '#d8f3f8');
           } },
           { dz: .3, box: [-80, -125, 80, -74], draw(c) { shape(c, col, p => { p.moveTo(-68, -112); p.bezierCurveTo(-60, -90, 60, -90, 68, -112); p.bezierCurveTo(60, -72, -60, -72, -68, -112); }, () => { c.fillStyle = dark(col, .2); c.fillRect(20, -120, 70, 50); }); } },
+          ...weeds.map(w => w.layer),
         ],
-        spots: [inside(r.range(-32, 32), -82, .1, 46, r.range(-.5, .5)), behind(-10, -12, -1, 60, -.3), behind(12, -12, 1, 60, .3)],
+        spots: [...times(3, i => inside(-34 + i * 34 + r.range(-12, 12), -82, .1, 46, r.range(-.6, .6))), ...sides(r, 11), ...weeds.map(w => w.spot)],
       };
     },
 
     doghouse(r) {
+      const weeds = weedsAt(r, -78, 78);
       const wall = r.pick(['#d8604a', '#5b9fc0', '#e5b552']), roof = r.pick(['#5d4a42', '#48606c', '#80463c']);
       return {
         hw: 88, hd: 24, top: 158, shade: [98, 16], match: [wall, light(wall, .08), dark(wall, .24), 'boards'], tones: ['clay', 'bark', 'sky'],
@@ -275,8 +307,10 @@ const SCENES = {};
             shape(c, '#3a2a26', p => { p.moveTo(-33, 0); p.lineTo(-33, -50); p.arc(0, -50, 33, Math.PI, 0); p.lineTo(33, 0); p.closePath(); });
           } },
           { dz: .3, box: [-60, -40, 60, 10], draw(c) { shape(c, '#8fb7d8', p => { p.moveTo(-44, 3); p.quadraticCurveTo(-46, -24, -22, -20); p.quadraticCurveTo(0, -32, 20, -20); p.quadraticCurveTo(48, -26, 44, 3); p.closePath(); }, () => { for (let x = -40; x < 50; x += 16) strokeLine(c, [[x, -40], [x - 6, 10]], '#fff8e6', 5); }); } },
+          ...weeds.map(w => w.layer),
         ],
-        spots: [inside(r.range(-8, 8), 0, .1, 44, r.range(-.4, .4), ['#8fb7d8', '#fff8e6', '#fff8e6', 'blanket']), behind(-62, -14, -1, 60, -.3), behind(62, -14, 1, 60, .3)],
+        spots: [...times(2, i => inside(i ? r.range(3, 20) : r.range(-20, -3), 0, .1, 44, r.range(-.7, .7), ['#8fb7d8', '#fff8e6', '#fff8e6', 'blanket'])), ...sides(r, 60),
+          ...[-1, 1].map(s => peek(s * r.range(24, 74), -104, -90 + s * 26, -.1, 90, s * r.range(.2, .6), [roof, light(roof, .25), dark(roof, .3), 'boards'])), ...weeds.map(w => w.spot)],
       };
     },
 
@@ -289,7 +323,7 @@ const SCENES = {};
           { dz: 0, box: [-100, -130, 100, 8], draw(c) { const q = makeRng(s1); log(c, q, -25, -70, 25); log(c, q, 26, -70, 25); log(c, q, 2, -104, 20); } },
           { dz: .3, box: [-105, -60, 105, 10], draw(c) { const q = makeRng(s1 + 1); for (const x of [-69, -23, 23, 69]) log(c, q, x, -23, 24); for (let i = 0; i < 9; i++) blade(c, q.range(-88, 88), 3, q.range(14, 28), q.range(-8, 8), 7, '#5aa845'); } },
         ],
-        spots: [inside(-64, -16, .1, 50, -.7), inside(64, -16, .1, 50, .7), behind(-70, -12, -1, 70, -.3), behind(70, -12, 1, 70, .3)],
+        spots: [inside(-64, -16, .1, 50, -.7), inside(64, -16, .1, 50, .7), ...sides(r, 70, 70), peek(-30, -72, r.range(-130, -95), -.1, 90, -.3), peek(32, -72, r.range(-85, -50), -.1, 90, .3), peek(r.range(-6, 10), -104, -90, -.1, 60, r.range(-.5, .5))],
       };
     },
 
@@ -302,7 +336,7 @@ const SCENES = {};
           { dz: 0, box: [-100, -90, 100, 10], draw(c) { const q = makeRng(s1); rock(c, q, 20, -8, 46, 66); } },
           { dz: .3, box: [-100, -60, 100, 14], draw(c) { const q = makeRng(s1 + 1); rock(c, q, -38, 0, 40, 42); rock(c, q, 54, 2, 28, 26); } },
         ],
-        spots: [behind(-44, -12, -1, 70, -.4), inside(-38, -4, .1, 50, -.3), inside(54, -2, .1, 44, .3)],
+        spots: [...times(2, () => behind(-44, -r.range(8, 28), -1, 70, -r.range(.2, .6))), behind(50, -r.range(8, 28), 1, 70, r.range(.2, .6)), inside(-38 + r.range(-18, 12), -4, .1, 50, r.range(-.6, .2)), inside(54 + r.range(-8, 8), -2, .1, 44, r.range(-.2, .6)), inside(r.range(2, 42), -22, -.1, 70, r.range(-.5, .5))],
       };
     },
 
@@ -317,7 +351,7 @@ const SCENES = {};
             c.restore(); oval(c, -6, -43, 6, 6, '#fff'); c.strokeStyle = 'rgba(25,40,50,.22)'; c.lineWidth = 15; c.beginPath(); c.arc(-7, -43, 44, -.4, 2.2); c.stroke(); oval(c, -18, -56, 8, 5, 'rgba(255,255,255,.8)', 0, -.6);
           });
         } }],
-        spots: [behind(-6, -12, -1, 60, -.4), behind(6, -12, 1, 60, .4)],
+        spots: [...sides(r, 6)],
       };
     },
 
@@ -330,7 +364,7 @@ const SCENES = {};
           { dz: 0, box: [-100, -90, 100, 8], draw(c) { tuft(c, makeRng(s1), 13, 1.1); } },
           { dz: .3, box: [-100, -95, 100, 8], draw(c) { const q = makeRng(s2); tuft(c, q, 12, .8); if (flower) for (let i = 0; i < 3; i++) { const x = (i - 1) * w * .6 + q.range(-5, 5), h = tall * q.range(.85, 1.15); strokeLine(c, [[x, 0], [x * 1.3, -h]], '#3f8f3a', 3); blossom(c, x * 1.3, -h, 9, flower); } } },
         ],
-        spots: [inside(r.range(-.35, .35) * w, 2, .1, 34, r.range(-.7, .7))],
+        spots: [...times(2, () => inside(r.range(-.55, .55) * w, 2, .1, 34, r.range(-.9, .9)))],
       };
     },
   };
